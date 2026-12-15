@@ -20,6 +20,58 @@ interface Props {
   report: LocationAnalysisReport;
 }
 
+interface TrendTooltipPayloadItem {
+  dataKey?: string;
+  name?: string;
+  value?: number | null;
+  color?: string;
+}
+
+function TrendsCustomTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: TrendTooltipPayloadItem[];
+  label?: string | number;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const visible = payload.filter((p) => p.value != null);
+  if (visible.length === 0) return null;
+
+  const bau = visible.find((p) => p.dataKey === 'bauAqi')?.value;
+  const sim = visible.find((p) => p.dataKey === 'simulatedAqi')?.value;
+  const savings = typeof bau === 'number' && typeof sim === 'number' ? Math.round(bau - sim) : 0;
+
+  return (
+    <div className="min-w-[175px] rounded-xl border border-[#e3dfd4] bg-white/95 px-3.5 py-2.5 text-xs shadow-lg backdrop-blur-md dark:border-[#332f29] dark:bg-[#1d1b18]/95">
+      <div className="mb-1.5 font-mono text-[11px] font-semibold text-[#8a8377]">Year {label}</div>
+      <div className="space-y-1">
+        {visible.map((entry) => (
+          <div key={String(entry.dataKey)} className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-[#5f5a52] dark:text-[#b9b2a6]">
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: entry.color ?? '#2b6a53' }}
+              />
+              {entry.name}
+            </span>
+            <span className="font-mono font-semibold text-[#1c1b18] tabular-nums dark:text-[#f2efe9]">
+              {entry.value}
+            </span>
+          </div>
+        ))}
+      </div>
+      {savings > 0 && (
+        <div className="mt-2 border-t border-[#ece8de] pt-1.5 font-mono text-[11px] font-semibold text-[#2b6a53] tabular-nums dark:border-[#2c2823] dark:text-[#7ec4a7]">
+          Action gain: −{savings} AQI pts
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AqiTrendsChart({ report }: Props) {
   const { simulation, theme } = useAetherStore();
   const { historicalTrends, futureProjection, treeIntelligence } = report;
@@ -55,7 +107,7 @@ export function AqiTrendsChart({ report }: Props) {
   const deltaPoints = finalBau - finalSim;
 
   return (
-    <section className="rounded-2xl border border-[#e3dfd4] bg-white p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)] dark:border-[#332f29] dark:bg-[#1d1b18] sm:p-6">
+    <section className="rounded-2xl border border-[#e3dfd4] bg-white p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)] dark:border-[#332f29] dark:bg-[#1d1b18] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_8px_24px_rgba(0,0,0,0.28)] sm:p-6">
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h3 className="font-editorial text-lg text-[#1c1b18] dark:text-[#f2efe9] sm:text-xl">
@@ -77,7 +129,7 @@ export function AqiTrendsChart({ report }: Props) {
         </div>
       </div>
 
-      <div className="h-64 w-full sm:h-72">
+      <div className="h-64 min-w-0 w-full sm:h-72">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
             <defs>
@@ -100,16 +152,7 @@ export function AqiTrendsChart({ report }: Props) {
               tickLine={false}
               axisLine={false}
             />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: isDark ? '#1d1b18' : '#ffffff',
-                borderColor: isDark ? '#332f29' : '#e3dfd4',
-                borderRadius: '12px',
-                color: isDark ? '#f2efe9' : '#1c1b18',
-                fontSize: '12px',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.14)',
-              }}
-            />
+            <Tooltip content={<TrendsCustomTooltip />} />
             <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
             <ReferenceLine
               y={50}

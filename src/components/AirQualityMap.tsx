@@ -13,6 +13,10 @@ import {
   Wind,
   X,
 } from 'lucide-react';
+import {
+  buildCurvedWindStreamlines,
+  createWindChevronImageData,
+} from '@/lib/geo/windStreamlines';
 import { LANGUAGES } from '@/lib/i18n/translations';
 import { useAetherStore } from '@/store/useAetherStore';
 
@@ -49,6 +53,7 @@ function resolveMapStyle(theme: 'light' | 'dark', mapMode: 'street' | 'satellite
 
 export function AirQualityMap() {
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const windCanvasRef = useRef<HTMLCanvasElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const appliedStyleKeyRef = useRef<string>('light:street');
@@ -172,6 +177,34 @@ export function AirQualityMap() {
       });
     }
 
+    const isDarkOrSat = s.theme === 'dark' || s.mapMode === 'satellite';
+    const hasIncomingPlume = Boolean(r?.smokeTrajectory?.hasIncomingPlume);
+    const windPrimaryColor = hasIncomingPlume
+      ? isDarkOrSat
+        ? '#fbbf24'
+        : '#c25e1a'
+      : isDarkOrSat
+        ? '#7dd3fc'
+        : '#1e6f82';
+    const windGlowColor = hasIncomingPlume
+      ? isDarkOrSat
+        ? '#f59e0b'
+        : '#d97706'
+      : isDarkOrSat
+        ? '#38bdf8'
+        : '#0e7490';
+
+    if (
+      typeof map.hasImage === 'function' &&
+      typeof map.addImage === 'function' &&
+      !map.hasImage('wind-chevron')
+    ) {
+      const chevronImg = createWindChevronImageData(32);
+      if (chevronImg) {
+        map.addImage('wind-chevron', chevronImg, { sdf: true });
+      }
+    }
+
     // 4. Wind vectors & fire/smoke plumes
     if (!map.getSource('wind-vectors')) {
       map.addSource('wind-vectors', {
@@ -179,15 +212,71 @@ export function AirQualityMap() {
         data: { type: 'FeatureCollection', features: [] },
       });
       map.addLayer({
+        id: 'wind-vectors-glow',
+        type: 'line',
+        source: 'wind-vectors',
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+        },
+        paint: {
+          'line-color': windGlowColor,
+          'line-width': 6,
+          'line-opacity': isDarkOrSat ? 0.2 : 0.14,
+          'line-blur': 2.5,
+        },
+      });
+      map.addLayer({
         id: 'wind-vectors-line',
         type: 'line',
         source: 'wind-vectors',
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+        },
         paint: {
-          'line-color': s.theme === 'dark' ? '#7da6ba' : '#4c6b7c',
-          'line-width': 2,
-          'line-opacity': 0.65,
+          'line-color': windPrimaryColor,
+          'line-width': 1.8,
+          'line-opacity': isDarkOrSat ? 0.62 : 0.52,
+          'line-dasharray': [2.5, 2],
         },
       });
+    } else if (typeof map.setPaintProperty === 'function') {
+      if (map.getLayer('wind-vectors-glow')) {
+        map.setPaintProperty('wind-vectors-glow', 'line-color', windGlowColor);
+        map.setPaintProperty('wind-vectors-glow', 'line-opacity', isDarkOrSat ? 0.2 : 0.14);
+      }
+      if (map.getLayer('wind-vectors-line')) {
+        map.setPaintProperty('wind-vectors-line', 'line-color', windPrimaryColor);
+        map.setPaintProperty('wind-vectors-line', 'line-opacity', isDarkOrSat ? 0.62 : 0.52);
+      }
+    }
+
+    if (!map.getSource('wind-vector-arrows')) {
+      map.addSource('wind-vector-arrows', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+      });
+      map.addLayer({
+        id: 'wind-vectors-arrows',
+        type: 'symbol',
+        source: 'wind-vector-arrows',
+        layout: {
+          'icon-image': 'wind-chevron',
+          'icon-size': 0.52,
+          'icon-rotate': ['get', 'directionDeg'],
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+        paint: {
+          'icon-color': windPrimaryColor,
+          'icon-opacity': isDarkOrSat ? 0.88 : 0.78,
+        },
+      });
+    } else if (typeof map.setPaintProperty === 'function' && map.getLayer('wind-vectors-arrows')) {
+      map.setPaintProperty('wind-vectors-arrows', 'icon-color', windPrimaryColor);
+      map.setPaintProperty('wind-vectors-arrows', 'icon-opacity', isDarkOrSat ? 0.88 : 0.78);
     }
 
     if (!map.getSource('fire-hotspots')) {
@@ -196,15 +285,25 @@ export function AirQualityMap() {
         data: { type: 'FeatureCollection', features: [] },
       });
       map.addLayer({
+        id: 'fire-hotspots-halo',
+        type: 'circle',
+        source: 'fire-hotspots',
+        paint: {
+          'circle-radius': 15,
+          'circle-color': '#ef4444',
+          'circle-opacity': 0.2,
+        },
+      });
+      map.addLayer({
         id: 'fire-hotspots-circle',
         type: 'circle',
         source: 'fire-hotspots',
         paint: {
-          'circle-radius': 8,
+          'circle-radius': 7.5,
           'circle-color': '#d9534f',
           'circle-stroke-width': 2,
           'circle-stroke-color': '#ffffff',
-          'circle-opacity': 0.85,
+          'circle-opacity': 0.9,
         },
       });
     }
@@ -252,7 +351,7 @@ export function AirQualityMap() {
       });
     }
 
-    // 5. Ground sensors
+    // 5. Ground sensors (AQI-colored badges + numeric labels)
     if (!map.getSource('ground-sensors')) {
       map.addSource('ground-sensors', {
         type: 'geojson',
@@ -263,12 +362,46 @@ export function AirQualityMap() {
         type: 'circle',
         source: 'ground-sensors',
         paint: {
-          'circle-radius': 6.5,
-          'circle-color': '#3b82f6',
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 8.5, 13, 12.5],
+          'circle-color': [
+            'step',
+            ['coalesce', ['get', 'usAqi'], 0],
+            '#2b6a53',
+            51,
+            '#d99b26',
+            101,
+            '#d66d32',
+            151,
+            '#b93848',
+            201,
+            '#7b2d5a',
+          ],
           'circle-stroke-width': 2,
-          'circle-stroke-color': '#ffffff',
+          'circle-stroke-color': s.theme === 'dark' ? '#1d1b18' : '#ffffff',
+          'circle-opacity': 0.94,
         },
       });
+      map.addLayer({
+        id: 'ground-sensors-label',
+        type: 'symbol',
+        source: 'ground-sensors',
+        layout: {
+          'text-field': ['to-string', ['coalesce', ['get', 'usAqi'], '']],
+          'text-size': 9.5,
+          'text-font': ['Noto Sans Bold', 'Open Sans Bold', 'Arial Unicode MS Bold'],
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+        },
+        paint: {
+          'text-color': '#ffffff',
+        },
+      });
+    } else if (typeof map.setPaintProperty === 'function' && map.getLayer('ground-sensors-circle')) {
+      map.setPaintProperty(
+        'ground-sensors-circle',
+        'circle-stroke-color',
+        s.theme === 'dark' ? '#1d1b18' : '#ffffff'
+      );
     }
 
     // 6. Vulnerable sites (schools & hospitals)
@@ -384,22 +517,14 @@ export function AirQualityMap() {
     }
 
     const windSrc = map.getSource('wind-vectors') as maplibregl.GeoJSONSource | undefined;
+    const windArrowSrc = map.getSource('wind-vector-arrows') as maplibregl.GeoJSONSource | undefined;
+    const vectors = s.showWindAndPlumes ? r?.windVectors ?? [] : [];
+    const streamlines = buildCurvedWindStreamlines(vectors);
     if (windSrc) {
-      const vectors = s.showWindAndPlumes ? r?.windVectors ?? [] : [];
-      windSrc.setData({
-        type: 'FeatureCollection',
-        features: vectors.map((v) => ({
-          type: 'Feature',
-          properties: { speedKmh: v.speedKmh },
-          geometry: {
-            type: 'LineString',
-            coordinates: [
-              [v.fromLon, v.fromLat],
-              [v.toLon, v.toLat],
-            ],
-          },
-        })),
-      });
+      windSrc.setData(streamlines.lines);
+    }
+    if (windArrowSrc) {
+      windArrowSrc.setData(streamlines.arrows);
     }
 
     const fireSrc = map.getSource('fire-hotspots') as maplibregl.GeoJSONSource | undefined;
@@ -611,6 +736,23 @@ export function AirQualityMap() {
         .addTo(map);
     });
 
+    const pointerLayers = [
+      'existing-tree-zones-fill',
+      'planting-zones-fill',
+      'ground-sensors-circle',
+      'vulnerable-sites-circle',
+    ];
+    for (const layerId of pointerLayers) {
+      map.on('mouseenter', layerId, () => {
+        if (!useAetherStore.getState().isDrawingPolygon) {
+          map.getCanvas().style.cursor = 'pointer';
+        }
+      });
+      map.on('mouseleave', layerId, () => {
+        map.getCanvas().style.cursor = '';
+      });
+    }
+
     map.on('click', (e) => {
       const state = useAetherStore.getState();
       if (state.isDrawingPolygon) {
@@ -680,10 +822,15 @@ export function AirQualityMap() {
     markerRef.current?.remove();
     const el = document.createElement('div');
     const colorHex = report?.currentAqi.colorHex ?? '#2b6a53';
-    const aqiText = report ? String(report.currentAqi.usAqi) : '…';
+    const aqiValue = report?.currentAqi.usAqi ?? 0;
+    const aqiText = report ? String(aqiValue) : '…';
     const bg = theme === 'dark' ? '#1d1b18' : '#ffffff';
     const fg = theme === 'dark' ? '#f2efe9' : '#1c1b18';
-    el.innerHTML = `<div style="background:${bg};color:${fg};border:2.5px solid ${colorHex};box-shadow:0 8px 20px rgba(0,0,0,0.22);" class="flex h-11 w-11 items-center justify-center rounded-full font-mono text-xs font-bold tabular-nums">${aqiText}</div>`;
+    const pulseRing =
+      aqiValue > 100
+        ? `<span style="border:2px solid ${colorHex};" class="animate-aether-pulse pointer-events-none absolute inset-0 rounded-full"></span>`
+        : '';
+    el.innerHTML = `<div class="relative flex h-11 w-11 items-center justify-center">${pulseRing}<div style="background:${bg};color:${fg};border:2.5px solid ${colorHex};box-shadow:0 8px 22px rgba(0,0,0,0.26);" class="relative flex h-11 w-11 items-center justify-center rounded-full font-mono text-xs font-bold tabular-nums">${aqiText}</div></div>`;
     markerRef.current = new maplibregl.Marker({ element: el })
       .setLngLat([targetLon, targetLat])
       .addTo(map);
@@ -713,11 +860,176 @@ export function AirQualityMap() {
     syncMapData,
   ]);
 
+  // Animated flowing wind particle streamlines overlay
+  useEffect(() => {
+    const canvas = windCanvasRef.current;
+    const container = mapContainerRef.current;
+    const map = mapRef.current;
+    if (!canvas || !container) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let width = container.clientWidth || 0;
+    let height = container.clientHeight || 0;
+
+    const resizeCanvas = () => {
+      width = container.clientWidth || 0;
+      height = container.clientHeight || 0;
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resizeCanvas();
+
+    if (!showWindAndPlumes || !report || prefersReducedMotion) {
+      ctx.clearRect(0, 0, width, height);
+      return;
+    }
+
+    const windSpeedKmh = Math.max(1, report.otherDetails.weather.windSpeedKmh);
+    const flowBearingDeg = (report.otherDetails.weather.windDirectionDeg + 180) % 360;
+    const baseRad = (flowBearingDeg * Math.PI) / 180;
+    const isDarkOrSat = theme === 'dark' || mapMode === 'satellite';
+    const hasPlume = Boolean(report.smokeTrajectory?.hasIncomingPlume);
+
+    // Speed scaled smoothly from km/h so calm winds drift gently and gusts streak briskly
+    const baseStepPx = 0.75 + Math.min(3.3, Math.sqrt(windSpeedKmh) * 0.55);
+    const particleCount = 110;
+
+    interface Particle {
+      x: number;
+      y: number;
+      age: number;
+      maxAge: number;
+      speedScale: number;
+      phase: number;
+      isPlumeAccent: boolean;
+    }
+
+    const spawnParticle = (initial = false): Particle => {
+      const maxAge = 55 + Math.random() * 55;
+      return {
+        x: Math.random() * Math.max(1, width),
+        y: Math.random() * Math.max(1, height),
+        age: initial ? Math.random() * maxAge : 0,
+        maxAge,
+        speedScale: 0.8 + Math.random() * 0.45,
+        phase: Math.random() * Math.PI * 2,
+        isPlumeAccent: hasPlume && Math.random() < 0.28,
+      };
+    };
+
+    const particles: Particle[] = Array.from({ length: particleCount }, () =>
+      spawnParticle(true)
+    );
+
+    let rafId = 0;
+    let isMapMoving = false;
+    let tick = 0;
+
+    const handleMoveStart = () => {
+      isMapMoving = true;
+      ctx.clearRect(0, 0, width, height);
+    };
+    const handleMoveEnd = () => {
+      isMapMoving = false;
+    };
+
+    if (map && typeof map.on === 'function') {
+      map.on('movestart', handleMoveStart);
+      map.on('moveend', handleMoveEnd);
+    }
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            resizeCanvas();
+          })
+        : null;
+    resizeObserver?.observe(container);
+
+    const primaryRgb = isDarkOrSat ? '125, 211, 252' : '22, 110, 130';
+    const plumeRgb = isDarkOrSat ? '251, 191, 36' : '194, 94, 26';
+
+    const renderFrame = () => {
+      rafId = window.requestAnimationFrame(renderFrame);
+      if (document.hidden || isMapMoving || width < 10 || height < 10) return;
+
+      tick += 0.018;
+
+      // Fade existing trails cleanly to transparent without obscuring underlying map tiles
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.085)';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.lineCap = 'round';
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i]!;
+        const prevX = p.x;
+        const prevY = p.y;
+
+        // Subtle spatial curl perturbation gives streamlines natural atmospheric curvature
+        const wave =
+          Math.sin(p.x * 0.011 + p.y * 0.009 + tick + p.phase) * 0.14 +
+          Math.cos(p.y * 0.013 - tick * 0.7) * 0.06;
+        const angle = baseRad + wave;
+        const step = baseStepPx * p.speedScale;
+
+        p.x += Math.sin(angle) * step;
+        p.y -= Math.cos(angle) * step;
+        p.age += 1;
+
+        const outOfBounds = p.x < -12 || p.x > width + 12 || p.y < -12 || p.y > height + 12;
+        if (outOfBounds || p.age >= p.maxAge) {
+          particles[i] = spawnParticle(false);
+          continue;
+        }
+
+        const lifeAlpha = Math.sin((p.age / p.maxAge) * Math.PI);
+        const alpha = (isDarkOrSat ? 0.72 : 0.62) * lifeAlpha;
+        const rgb = p.isPlumeAccent ? plumeRgb : primaryRgb;
+
+        ctx.strokeStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`;
+        ctx.lineWidth = p.isPlumeAccent ? 1.85 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(prevX, prevY);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+    };
+
+    rafId = window.requestAnimationFrame(renderFrame);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
+      if (map && typeof map.off === 'function') {
+        map.off('movestart', handleMoveStart);
+        map.off('moveend', handleMoveEnd);
+      }
+      ctx.clearRect(0, 0, width, height);
+    };
+  }, [showWindAndPlumes, report, theme, mapMode]);
+
   return (
     <div className="relative h-[340px] w-full overflow-hidden rounded-2xl border border-[#e3dfd4] bg-[#efece4] shadow-sm dark:border-[#332f29] dark:bg-[#1d1b18] sm:h-[400px] lg:h-full lg:rounded-none lg:border-y-0 lg:border-l-0 lg:border-r lg:border-[#e3dfd4] dark:lg:border-[#332f29]">
       <div
         ref={mapContainerRef}
         className={`h-full w-full ${isDrawingPolygon ? 'cursor-crosshair' : ''}`}
+      />
+      <canvas
+        ref={windCanvasRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full"
       />
 
       {/* Top Layer & Drawing Controls */}
@@ -822,7 +1134,7 @@ export function AirQualityMap() {
           onClick={() => setShowWindAndPlumes(!showWindAndPlumes)}
           className={`pointer-events-auto flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-medium shadow-sm backdrop-blur-md transition ${
             showWindAndPlumes
-              ? 'border-slate-400/50 bg-white/95 text-[#1c1b18] dark:border-slate-500/50 dark:bg-[#27241f]/95 dark:text-[#f2efe9]'
+              ? 'border-cyan-600/35 bg-cyan-50/95 text-cyan-900 dark:border-cyan-400/40 dark:bg-cyan-950/90 dark:text-cyan-200'
               : 'border-[#e3dfd4] bg-white/92 text-[#5f5a52] dark:border-[#332f29] dark:bg-[#1d1b18]/92 dark:text-[#b9b2a6]'
           }`}
         >
@@ -841,17 +1153,52 @@ export function AirQualityMap() {
             <span className="h-2 w-2 rounded-sm border border-dashed border-[#b86b35] bg-[#b86b35]/40" /> Add Trees
           </span>
           <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-blue-500" /> Sensors
+            <span className="h-2 w-2 rounded-full bg-gradient-to-br from-[#2b6a53] via-[#d99b26] to-[#b93848]" /> Sensors (AQI)
           </span>
           <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-amber-500" /> Schools/Hospitals
           </span>
+          {showWindAndPlumes && (
+            <span className="flex items-center gap-1">
+              <span className="h-0.5 w-3 rounded-full bg-[#1e6f82] dark:bg-sky-300" /> Wind
+            </span>
+          )}
+          {showWindAndPlumes && (report?.fireHotspots?.length ?? 0) > 0 && (
+            <span className="flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-[#d9534f]" /> Plume
+            </span>
+          )}
+          {(commuteRoutes?.length ?? 0) > 0 && (
+            <span className="flex items-center gap-1">
+              <span className="h-0.5 w-3 rounded-full bg-emerald-500" /> Clean Route
+            </span>
+          )}
         </div>
 
         {report && (
           <div className="rounded-2xl border border-[#e3dfd4] bg-white/92 px-3.5 py-2 text-xs text-[#1c1b18] shadow-sm backdrop-blur-md dark:border-[#332f29] dark:bg-[#1d1b18]/92 dark:text-[#f2efe9]">
             <div className="flex items-center gap-2 font-medium">
-              <Wind className="h-3.5 w-3.5 text-[#2b6a53] dark:text-[#5ca98b]" />
+              <span
+                aria-hidden="true"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-cyan-500/15 text-[#1e6f82] dark:bg-sky-400/15 dark:text-sky-300"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  className="h-3.5 w-3.5 transition-transform duration-500"
+                  style={{
+                    transform: `rotate(${(report.otherDetails.weather.windDirectionDeg + 180) % 360}deg)`,
+                  }}
+                  fill="none"
+                >
+                  <path
+                    d="M8 13V3M8 3L4.5 6.5M8 3L11.5 6.5"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
               <span className="tabular-nums">
                 Wind from {report.otherDetails.weather.windCardinal} ·{' '}
                 {report.otherDetails.weather.windSpeedKmh} km/h

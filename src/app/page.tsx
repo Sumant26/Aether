@@ -1,7 +1,19 @@
 'use client';
 
 import { useEffect } from 'react';
-import { Globe, Loader2, Moon, Sun } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Bell,
+  Building2,
+  Globe,
+  Loader2,
+  Moon,
+  Route,
+  Sparkles,
+  Sun,
+  Trees,
+  TrendingUp,
+} from 'lucide-react';
 import { ActionPlaybookPanel } from '@/components/ActionPlaybookPanel';
 import { AirQualityMap } from '@/components/AirQualityMap';
 import { AqiHeaderCard } from '@/components/AqiHeaderCard';
@@ -38,14 +50,14 @@ export default function HomePage() {
 
   const t = LANGUAGES[language];
 
-  const tabs: Array<{ id: DashboardTab; label: string }> = [
-    { id: 'overview', label: t.tabs.overview },
-    { id: 'trees', label: t.tabs.trees },
-    { id: 'actions', label: t.tabs.actions },
-    { id: 'policies', label: t.tabs.policies },
-    { id: 'routes', label: t.tabs.routes },
-    { id: 'compare', label: t.tabs.compare },
-    { id: 'community', label: t.tabs.community },
+  const tabs: Array<{ id: DashboardTab; label: string; icon: typeof TrendingUp }> = [
+    { id: 'overview', label: t.tabs.overview, icon: TrendingUp },
+    { id: 'trees', label: t.tabs.trees, icon: Trees },
+    { id: 'actions', label: t.tabs.actions, icon: Sparkles },
+    { id: 'policies', label: t.tabs.policies, icon: Building2 },
+    { id: 'routes', label: t.tabs.routes, icon: Route },
+    { id: 'compare', label: t.tabs.compare, icon: ArrowLeftRight },
+    { id: 'community', label: t.tabs.community, icon: Bell },
   ];
 
   useEffect(() => {
@@ -159,44 +171,52 @@ export default function HomePage() {
               >
                 {tabs.map((tab) => {
                   const active = activeTab === tab.id;
+                  const Icon = tab.icon;
                   return (
                     <button
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`shrink-0 border-b-2 pb-2.5 text-xs font-semibold transition sm:text-sm ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 pb-2.5 text-xs font-semibold transition sm:text-sm ${
                         active
                           ? 'border-[#2b6a53] text-[#1c1b18] dark:border-[#5ca98b] dark:text-[#f2efe9]'
                           : 'border-transparent text-[#8a8377] hover:text-[#1c1b18] dark:text-[#8b8478] dark:hover:text-[#f2efe9]'
                       }`}
                     >
-                      {tab.label}
+                      <Icon
+                        className={`h-3.5 w-3.5 ${
+                          active ? 'text-[#2b6a53] dark:text-[#5ca98b]' : 'opacity-70'
+                        }`}
+                      />
+                      <span>{tab.label}</span>
                     </button>
                   );
                 })}
               </nav>
 
-              {activeTab === 'overview' && (
-                <div className="space-y-6">
-                  <AqiTrendsChart report={report} />
-                  {report.forecast48h && <Forecast48hAndHepaPanel report={report} />}
-                  <div className="grid gap-6 xl:grid-cols-12">
-                    <div className="xl:col-span-6">
-                      <WhatIfSimulator report={report} />
-                    </div>
-                    <div className="xl:col-span-6">
-                      <SourceAttributionPanel report={report} />
+              <div key={activeTab} className="animate-aether-enter">
+                {activeTab === 'overview' && (
+                  <div className="space-y-6">
+                    <AqiTrendsChart report={report} />
+                    {report.forecast48h && <Forecast48hAndHepaPanel report={report} />}
+                    <div className="grid gap-6 xl:grid-cols-12">
+                      <div className="xl:col-span-6">
+                        <WhatIfSimulator report={report} />
+                      </div>
+                      <div className="xl:col-span-6">
+                        <SourceAttributionPanel report={report} />
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {activeTab === 'trees' && <TreeIntelligencePanel report={report} />}
-              {activeTab === 'actions' && <ActionPlaybookPanel report={report} />}
-              {activeTab === 'policies' && <PolicyAndCompaniesPanel report={report} />}
-              {activeTab === 'routes' && <CleanRoutePanel report={report} />}
-              {activeTab === 'compare' && <CityComparisonPanel report={report} />}
-              {activeTab === 'community' && <CommunityAndWatchlistPanel report={report} />}
+                {activeTab === 'trees' && <TreeIntelligencePanel report={report} />}
+                {activeTab === 'actions' && <ActionPlaybookPanel report={report} />}
+                {activeTab === 'policies' && <PolicyAndCompaniesPanel report={report} />}
+                {activeTab === 'routes' && <CleanRoutePanel report={report} />}
+                {activeTab === 'compare' && <CityComparisonPanel report={report} />}
+                {activeTab === 'community' && <CommunityAndWatchlistPanel report={report} />}
+              </div>
 
               <footer className="border-t border-[#e3dfd4] pt-4 text-[11px] text-[#8a8377] dark:border-[#332f29] dark:text-[#8b8478]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -212,9 +232,32 @@ export default function HomePage() {
               </footer>
             </>
           ) : (
-            <div className="flex h-48 items-center justify-center rounded-2xl border border-[#e3dfd4] bg-white text-sm text-[#5f5a52] dark:border-[#332f29] dark:bg-[#1d1b18] dark:text-[#b9b2a6]">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#2b6a53] dark:text-[#5ca98b]" />
-              Gathering atmospheric &amp; ecological intelligence...
+            <div className="space-y-5" aria-busy="true">
+              <div className="rounded-2xl border border-[#e3dfd4] bg-white p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)] dark:border-[#332f29] dark:bg-[#1d1b18] sm:p-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex-1 space-y-2.5">
+                    <div className="h-3 w-44 animate-pulse rounded-full bg-[#efece4] dark:bg-[#27241f]" />
+                    <div className="h-8 w-64 animate-pulse rounded-lg bg-[#efece4] dark:bg-[#27241f]" />
+                    <div className="h-4 w-full max-w-md animate-pulse rounded-full bg-[#efece4] dark:bg-[#27241f]" />
+                  </div>
+                  <div className="h-20 w-44 animate-pulse rounded-2xl bg-[#faf8f4] dark:bg-[#27241f]" />
+                </div>
+                <div className="mt-5 h-2 w-full animate-pulse rounded-full bg-[#efece4] dark:bg-[#27241f]" />
+                <div className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className="h-14 animate-pulse rounded-xl bg-[#faf8f4] dark:bg-[#27241f]"
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="flex h-56 flex-col items-center justify-center rounded-2xl border border-[#e3dfd4] bg-white text-sm text-[#5f5a52] dark:border-[#332f29] dark:bg-[#1d1b18] dark:text-[#b9b2a6]">
+                <div className="flex items-center">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#2b6a53] dark:text-[#5ca98b]" />
+                  Gathering atmospheric &amp; ecological intelligence...
+                </div>
+              </div>
             </div>
           )}
         </main>

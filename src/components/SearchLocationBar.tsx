@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { LocateFixed, Search } from 'lucide-react';
+import { LocateFixed, Search, X } from 'lucide-react';
 import { LANGUAGES } from '@/lib/i18n/translations';
 import { useAetherStore } from '@/store/useAetherStore';
 import type { GeoLocation } from '@/types/aether';
@@ -103,8 +103,22 @@ export function SearchLocationBar() {
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => results.length > 0 && setOpen(true)}
             placeholder={`${t.searchPlaceholder} (${selectedLocation.name})...`}
-            className="w-full rounded-xl border border-[#e3dfd4] bg-white py-2.5 pl-10 pr-20 text-sm text-[#1c1b18] placeholder-[#8a8377] shadow-[0_1px_2px_rgba(28,27,24,0.04)] transition focus:border-[#2b6a53] focus:outline-none focus:ring-2 focus:ring-[#2b6a53]/15 dark:border-[#332f29] dark:bg-[#1d1b18] dark:text-[#f2efe9] dark:placeholder-[#8b8478] dark:focus:border-[#5ca98b]"
+            className="w-full rounded-xl border border-[#e3dfd4] bg-white py-2.5 pl-10 pr-24 text-sm text-[#1c1b18] placeholder-[#8a8377] shadow-[0_1px_2px_rgba(28,27,24,0.04)] transition focus:border-[#2b6a53] focus:outline-none focus:ring-2 focus:ring-[#2b6a53]/15 dark:border-[#332f29] dark:bg-[#1d1b18] dark:text-[#f2efe9] dark:placeholder-[#8b8478] dark:focus:border-[#5ca98b]"
           />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setQuery('');
+                setResults([]);
+                setOpen(false);
+              }}
+              className="absolute right-16 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#8a8377] transition hover:bg-[#f6f4ee] hover:text-[#1c1b18] dark:hover:bg-[#27241f] dark:hover:text-[#f2efe9]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={handleUseMyLocation}
