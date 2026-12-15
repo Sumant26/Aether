@@ -1,0 +1,22 @@
+services:
+  postgis:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: aether-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: aether_aqi
+      POSTGRES_USER: aether
+      POSTGRES_PASSWORD: aether_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - aether_pgdata:/var/lib/postgresql/data
+      - ./src/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aether -d aether_aqi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  aether_pgdata:

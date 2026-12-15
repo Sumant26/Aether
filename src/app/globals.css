@@ -1,0 +1,86 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #f6f4ee;
+  --bg-surface: #ffffff;
+  --bg-subtle: #efece4;
+  --ink-primary: #1c1b18;
+  --ink-secondary: #5f5a52;
+  --ink-muted: #8a8377;
+  --border-stone: #e3dfd4;
+  --accent-sage: #2b6a53;
+}
+
+.dark {
+  --bg-canvas: #141311;
+  --bg-surface: #1d1b18;
+  --bg-subtle: #27241f;
+  --ink-primary: #f2efe9;
+  --ink-secondary: #b9b2a6;
+  --ink-muted: #8b8478;
+  --border-stone: #332f29;
+  --accent-sage: #5ca98b;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-editorial {
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 101, 0.28);
+  border-radius: 999px;
+}
+
+input[type="range"] {
+  accent-color: #2b6a53;
+}
+
+.dark input[type="range"] {
+  accent-color: #5ca98b;
+}
+
+.maplibregl-popup-content {
+  background: var(--bg-surface) !important;
+  color: var(--ink-primary) !important;
+  border: 1px solid var(--border-stone);
+  border-radius: 12px !important;
+  padding: 10px 14px !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22) !important;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: var(--bg-surface) !important;
+}
+
+.maplibregl-ctrl-group {
+  border-radius: 12px !important;
+  border: 1px solid var(--border-stone) !important;
+  overflow: hidden;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
