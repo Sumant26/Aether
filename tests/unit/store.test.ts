@@ -64,4 +64,25 @@ describe('Zustand Aether Store', () => {
     expect(state.loading).toBe(false);
     expect(state.error).toBe('Upstream unavailable');
   });
+
+  it('omits synthetic Pin name from /api/analyze URL so map clicks reverse-geocode', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => ({
+      ok: false,
+      status: 502,
+      json: async () => ({ error: 'mock' }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await useAetherStore.getState().analyzeCoordinates({
+      name: '',
+      displayName: '48.856°, 2.352°',
+      lat: 48.856,
+      lon: 2.352,
+    });
+
+    const calledUrl = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(calledUrl.searchParams.get('lat')).toBe('48.856');
+    expect(calledUrl.searchParams.get('lon')).toBe('2.352');
+    expect(calledUrl.searchParams.has('name')).toBe(false);
+  });
 });

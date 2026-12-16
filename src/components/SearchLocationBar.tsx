@@ -80,7 +80,7 @@ export function SearchLocationBar() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         void analyzeCoordinates({
-          name: 'My Location',
+          name: '',
           displayName: `Current GPS (${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)})`,
           lat: pos.coords.latitude,
           lon: pos.coords.longitude,

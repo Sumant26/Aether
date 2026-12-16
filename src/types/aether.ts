@@ -178,6 +178,8 @@ export interface HistoricalTrendsReport {
   trendDirection: 'improving' | 'worsening' | 'stable';
   worstSeason: string;
   dataNote: string;
+  affectedByFactors?: string[];
+  whatWeCanDoSummary?: string[];
 }
 
 export interface FutureProjectionReport {

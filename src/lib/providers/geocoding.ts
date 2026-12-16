@@ -20,9 +20,15 @@ interface NominatimReverseResult {
   name?: string;
   display_name?: string;
   address?: {
+    neighbourhood?: string;
+    suburb?: string;
+    city_district?: string;
     city?: string;
     town?: string;
     village?: string;
+    municipality?: string;
+    county?: string;
+    state_district?: string;
     state?: string;
     country?: string;
     country_code?: string;
@@ -76,22 +82,33 @@ export async function reverseGeocode(lat: number, lon: number): Promise<GeoLocat
         retries: 0,
       });
 
-      const city =
-        data.address?.city ||
-        data.address?.town ||
-        data.address?.village ||
-        data.name ||
-        `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+      const addr = data.address;
+      const locality =
+        addr?.city ||
+        addr?.town ||
+        addr?.village ||
+        addr?.municipality ||
+        addr?.suburb ||
+        addr?.city_district ||
+        addr?.neighbourhood ||
+        addr?.county ||
+        addr?.state_district ||
+        data.name;
+
+      const city = locality || `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+      const formattedDisplay = [locality, addr?.state, addr?.country]
+        .filter((part, idx, arr) => Boolean(part) && arr.indexOf(part) === idx)
+        .join(', ');
 
       return [
         {
           name: city,
-          displayName: data.display_name || city,
+          displayName: formattedDisplay || data.display_name || city,
           lat,
           lon,
-          country: data.address?.country,
-          countryCode: data.address?.country_code?.toUpperCase(),
-          admin1: data.address?.state,
+          country: addr?.country,
+          countryCode: addr?.country_code?.toUpperCase(),
+          admin1: addr?.state,
         },
       ];
     } catch {

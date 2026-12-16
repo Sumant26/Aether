@@ -51,6 +51,15 @@ function resolveMapStyle(theme: 'light' | 'dark', mapMode: 'street' | 'satellite
   return theme === 'dark' ? DARK_STYLE_URL : LIGHT_STYLE_URL;
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 export function AirQualityMap() {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const windCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -64,6 +73,7 @@ export function AirQualityMap() {
     language,
     toggleMapMode,
     report,
+    loading,
     selectedLocation,
     selectedZoneId,
     showExistingTrees,
@@ -774,7 +784,7 @@ export function AirQualityMap() {
       if (features.length > 0) return;
 
       void analyzeCoordinates({
-        name: `Pin (${e.lngLat.lat.toFixed(2)}, ${e.lngLat.lng.toFixed(2)})`,
+        name: '',
         displayName: `${e.lngLat.lat.toFixed(3)}°, ${e.lngLat.lng.toFixed(3)}°`,
         lat: e.lngLat.lat,
         lon: e.lngLat.lng,
@@ -803,12 +813,19 @@ export function AirQualityMap() {
     const map = mapRef.current;
     if (!map) return;
 
-    const targetLon = report?.location.lon ?? selectedLocation.lon;
-    const targetLat = report?.location.lat ?? selectedLocation.lat;
-
-    const selectedZone = report?.actionPlaybook.whereToDoIt.zones.find(
-      (z) => z.id === selectedZoneId
+    const isReportSynced = Boolean(
+      report &&
+        !loading &&
+        Math.abs(report.location.lat - selectedLocation.lat) < 0.02 &&
+        Math.abs(report.location.lon - selectedLocation.lon) < 0.02
     );
+
+    const targetLon = isReportSynced ? report!.location.lon : selectedLocation.lon;
+    const targetLat = isReportSynced ? report!.location.lat : selectedLocation.lat;
+
+    const selectedZone = isReportSynced
+      ? report?.actionPlaybook.whereToDoIt.zones.find((z) => z.id === selectedZoneId)
+      : undefined;
     const firstCoord = selectedZone?.geometry.coordinates[0]?.[0];
 
     if (!isDrawingPolygon) {
@@ -821,17 +838,50 @@ export function AirQualityMap() {
 
     markerRef.current?.remove();
     const el = document.createElement('div');
-    const colorHex = report?.currentAqi.colorHex ?? '#2b6a53';
-    const aqiValue = report?.currentAqi.usAqi ?? 0;
-    const aqiText = report ? String(aqiValue) : '…';
+    const activeReport = isReportSynced ? report : null;
+    const colorHex = activeReport?.currentAqi.colorHex ?? '#2b6a53';
+    const aqiValue = activeReport?.currentAqi.usAqi ?? 0;
+    const aqiText = activeReport ? String(aqiValue) : '…';
+    const pinLabel = activeReport
+      ? activeReport.location.name
+      : selectedLocation.name || 'Resolving…';
     const bg = theme === 'dark' ? '#1d1b18' : '#ffffff';
     const fg = theme === 'dark' ? '#f2efe9' : '#1c1b18';
+    const borderCol = theme === 'dark' ? '#332f29' : '#e3dfd4';
     const pulseRing =
-      aqiValue > 100
+      activeReport && aqiValue > 100
         ? `<span style="border:2px solid ${colorHex};" class="animate-aether-pulse pointer-events-none absolute inset-0 rounded-full"></span>`
         : '';
-    el.innerHTML = `<div class="relative flex h-11 w-11 items-center justify-center">${pulseRing}<div style="background:${bg};color:${fg};border:2.5px solid ${colorHex};box-shadow:0 8px 22px rgba(0,0,0,0.26);" class="relative flex h-11 w-11 items-center justify-center rounded-full font-mono text-xs font-bold tabular-nums">${aqiText}</div></div>`;
-    markerRef.current = new maplibregl.Marker({ element: el })
+
+    el.innerHTML = `<div class="flex cursor-pointer flex-col items-center">
+      <div class="relative flex h-11 w-11 items-center justify-center">
+        ${pulseRing}
+        <div style="background:${bg};color:${fg};border:2.5px solid ${colorHex};box-shadow:0 8px 22px rgba(0,0,0,0.26);" class="relative flex h-11 w-11 items-center justify-center rounded-full font-mono text-xs font-bold tabular-nums">${aqiText}</div>
+      </div>
+      <div style="background:${bg};color:${fg};border:1px solid ${borderCol};box-shadow:0 4px 12px rgba(0,0,0,0.16);" class="mt-1 max-w-[175px] truncate rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-tight">${escapeHtml(pinLabel)}${activeReport ? ` · ${aqiValue} AQI` : ''}</div>
+    </div>`;
+
+    if (activeReport) {
+      el.addEventListener('click', (evt) => {
+        evt.stopPropagation();
+        new maplibregl.Popup({ closeButton: true, maxWidth: '270px', offset: 18 })
+          .setLngLat([targetLon, targetLat])
+          .setHTML(
+            `<div style="font-size:12px;line-height:1.45;">
+              <div style="font-weight:700;">${escapeHtml(activeReport.location.displayName)}</div>
+              <div style="margin-top:3px;display:flex;align-items:center;gap:6px;">
+                <span style="display:inline-block;padding:1px 7px;border-radius:999px;background:${activeReport.currentAqi.colorHex};color:#fff;font-weight:700;font-size:11px;">${activeReport.currentAqi.usAqi} US AQI</span>
+                <span>${escapeHtml(activeReport.currentAqi.category)}</span>
+              </div>
+              <div style="margin-top:4px;font-variant-numeric:tabular-nums;opacity:0.85;">PM2.5: ${activeReport.currentAqi.pollutants.pm25} µg/m³ · Dominant: ${escapeHtml(activeReport.currentAqi.dominantPollutant.toUpperCase())}</div>
+              <div style="margin-top:2px;font-size:11px;opacity:0.7;">${targetLat.toFixed(3)}°, ${targetLon.toFixed(3)}°</div>
+            </div>`
+          )
+          .addTo(map);
+      });
+    }
+
+    markerRef.current = new maplibregl.Marker({ element: el, anchor: 'center' })
       .setLngLat([targetLon, targetLat])
       .addTo(map);
 
@@ -846,6 +896,7 @@ export function AirQualityMap() {
   }, [
     theme,
     report,
+    loading,
     selectedLocation,
     selectedZoneId,
     showExistingTrees,
@@ -1175,41 +1226,60 @@ export function AirQualityMap() {
           )}
         </div>
 
-        {report && (
-          <div className="rounded-2xl border border-[#e3dfd4] bg-white/92 px-3.5 py-2 text-xs text-[#1c1b18] shadow-sm backdrop-blur-md dark:border-[#332f29] dark:bg-[#1d1b18]/92 dark:text-[#f2efe9]">
-            <div className="flex items-center gap-2 font-medium">
-              <span
-                aria-hidden="true"
-                className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-cyan-500/15 text-[#1e6f82] dark:bg-sky-400/15 dark:text-sky-300"
-              >
-                <svg
-                  viewBox="0 0 16 16"
-                  className="h-3.5 w-3.5 transition-transform duration-500"
-                  style={{
-                    transform: `rotate(${(report.otherDetails.weather.windDirectionDeg + 180) % 360}deg)`,
-                  }}
-                  fill="none"
+        {(report || loading) && (
+          <div className="max-w-[300px] rounded-2xl border border-[#e3dfd4] bg-white/94 px-3.5 py-2.5 text-xs text-[#1c1b18] shadow-sm backdrop-blur-md dark:border-[#332f29] dark:bg-[#1d1b18]/94 dark:text-[#f2efe9]">
+            <div className="flex items-center justify-between gap-2 border-b border-[#ece8de] pb-1.5 dark:border-[#2c2823]">
+              <span className="truncate font-semibold">
+                {loading
+                  ? selectedLocation.name || 'Resolving clicked location…'
+                  : report?.location.displayName}
+              </span>
+              {report && !loading && (
+                <span
+                  className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums"
+                  style={{ backgroundColor: report.currentAqi.colorHex }}
                 >
-                  <path
-                    d="M8 13V3M8 3L4.5 6.5M8 3L11.5 6.5"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </span>
-              <span className="tabular-nums">
-                Wind from {report.otherDetails.weather.windCardinal} ·{' '}
-                {report.otherDetails.weather.windSpeedKmh} km/h
-              </span>
+                  {report.currentAqi.usAqi} AQI
+                </span>
+              )}
             </div>
-            <div className="mt-0.5 text-[11px] text-[#5f5a52] tabular-nums dark:text-[#b9b2a6]">
-              {report.treeIntelligence.analysisAreaKm2} km² {report.isCustomPolygon ? '(drawn)' : 'airshed'} ·{' '}
-              {(report.fireHotspots ?? []).length > 0
-                ? 'Upwind plume detected'
-                : `Inversion: ${report.otherDetails.inversionRisk}`}
-            </div>
+            {report && (
+              <>
+                <div className="mt-1.5 flex items-center gap-2 font-medium">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-cyan-500/15 text-[#1e6f82] dark:bg-sky-400/15 dark:text-sky-300"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="h-3.5 w-3.5 transition-transform duration-500"
+                      style={{
+                        transform: `rotate(${(report.otherDetails.weather.windDirectionDeg + 180) % 360}deg)`,
+                      }}
+                      fill="none"
+                    >
+                      <path
+                        d="M8 13V3M8 3L4.5 6.5M8 3L11.5 6.5"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                  <span className="tabular-nums">
+                    Wind from {report.otherDetails.weather.windCardinal} ·{' '}
+                    {report.otherDetails.weather.windSpeedKmh} km/h
+                  </span>
+                </div>
+                <div className="mt-0.5 text-[11px] text-[#5f5a52] tabular-nums dark:text-[#b9b2a6]">
+                  {report.treeIntelligence.analysisAreaKm2} km² {report.isCustomPolygon ? '(drawn)' : 'airshed'} ·{' '}
+                  {(report.fireHotspots ?? []).length > 0
+                    ? 'Upwind plume detected'
+                    : `Inversion: ${report.otherDetails.inversionRisk}`}
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>

@@ -126,10 +126,15 @@ function buildAnalyzeUrl(loc: GeoLocation, radiusKm: number, phase: 'fast' | 'co
   url.searchParams.set('lon', String(loc.lon));
   url.searchParams.set('radiusKm', String(radiusKm));
   url.searchParams.set('phase', phase);
-  if (loc.name) url.searchParams.set('name', loc.name);
-  if (loc.country) url.searchParams.set('country', loc.country);
-  if (loc.countryCode) url.searchParams.set('countryCode', loc.countryCode);
-  if (loc.admin1) url.searchParams.set('admin1', loc.admin1);
+  const trimmedName = loc.name?.trim();
+  const isSyntheticPin =
+    !trimmedName || trimmedName.startsWith('Pin (') || trimmedName === 'My Location';
+  if (!isSyntheticPin) {
+    url.searchParams.set('name', trimmedName);
+    if (loc.country) url.searchParams.set('country', loc.country);
+    if (loc.countryCode) url.searchParams.set('countryCode', loc.countryCode);
+    if (loc.admin1) url.searchParams.set('admin1', loc.admin1);
+  }
   return url.toString();
 }
 
@@ -334,6 +339,7 @@ export const useAetherStore = create<AetherState>((set, get) => ({
         set((state) => ({
           recentReportsCache: { ...state.recentReportsCache, [coordKey]: fastData },
         }));
+        void get().loadTreePlantings(fastData.location.lat, fastData.location.lon);
         return;
       }
 
@@ -356,6 +362,7 @@ export const useAetherStore = create<AetherState>((set, get) => ({
             treesToPlant: Math.min(fullCap, 50_000),
           },
         }));
+        void get().loadTreePlantings(fullData.location.lat, fullData.location.lon);
       } else {
         set({ enrichmentLoading: false });
       }

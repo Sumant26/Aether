@@ -1,4 +1,9 @@
-import type { AnnualAqiPoint, SimulationParams } from '@/types/aether';
+import type {
+  AnnualAqiPoint,
+  ClimateZone,
+  SimulationParams,
+  SourceAttributionItem,
+} from '@/types/aether';
 import { computeUsAqiFromPollutants } from './aqi';
 
 /**
@@ -142,4 +147,84 @@ export function computeTrendSummary(historical: AnnualAqiPoint[]): {
   if (rounded <= -4) return { percentChange5Year: rounded, trendDirection: 'improving' };
   if (rounded >= 4) return { percentChange5Year: rounded, trendDirection: 'worsening' };
   return { percentChange5Year: rounded, trendDirection: 'stable' };
+}
+
+/**
+ * Generates location-specific explanations of what affected multi-year AQI
+ * and concrete interventions that bend the future curve.
+ */
+export function buildHistoricalDriversAndActions(params: {
+  locationName: string;
+  annualSeries: AnnualAqiPoint[];
+  percentChange5Year: number;
+  trendDirection: 'improving' | 'worsening' | 'stable';
+  worstSeason: string;
+  climateZone: ClimateZone;
+  inversionRisk: 'low' | 'moderate' | 'high';
+  windSpeedKmh: number;
+  windCardinal: string;
+  sources: SourceAttributionItem[];
+  plantableTrees: number;
+  plantableHectares: number;
+  topSpeciesNames: string[];
+  projected2035BauAqi: number;
+  projected2035ActionAqi: number;
+}): {
+  affectedByFactors: string[];
+  whatWeCanDoSummary: string[];
+} {
+  const sortedByAqi = [...params.annualSeries].sort((a, b) => a.avgAqi - b.avgAqi);
+  const cleanest = sortedByAqi[0];
+  const dirtiest = sortedByAqi[sortedByAqi.length - 1];
+  const firstYear = params.annualSeries[0]?.year;
+  const lastYear = params.annualSeries[params.annualSeries.length - 1]?.year;
+
+  const trendPhrase =
+    params.trendDirection === 'improving'
+      ? `improved by ${Math.abs(params.percentChange5Year)}%`
+      : params.trendDirection === 'worsening'
+        ? `worsened by ${Math.abs(params.percentChange5Year)}%`
+        : `stayed roughly flat (${params.percentChange5Year > 0 ? '+' : ''}${params.percentChange5Year}%)`;
+
+  const affectedByFactors: string[] = [];
+
+  if (firstYear && lastYear && cleanest && dirtiest) {
+    affectedByFactors.push(
+      `From ${firstYear} to ${lastYear}, annual AQI in ${params.locationName} ${trendPhrase} (cleanest year: ${cleanest.year} at ${cleanest.avgAqi} AQI; peak year: ${dirtiest.year} at ${dirtiest.avgAqi} AQI).`
+    );
+  }
+
+  for (const src of params.sources.slice(0, 2)) {
+    affectedByFactors.push(`${src.category} (~${src.sharePercent}% share): ${src.explanation}`);
+  }
+
+  affectedByFactors.push(
+    `Seasonal & weather trapping: ${params.worstSeason}. ${params.climateZone} conditions with ${params.windSpeedKmh} km/h ${params.windCardinal} winds give ${params.inversionRisk} inversion trapping risk.`
+  );
+
+  const topCategory = params.sources[0]?.category;
+  const primaryLever =
+    topCategory === 'Vehicular Traffic & Transport'
+      ? 'Electrify buses, 2/3-wheelers, and freight corridors while expanding low-emission transit zones.'
+      : topCategory === 'Industrial & Power Generation'
+        ? 'Mandate continuous stack telemetry, SO₂/particulate scrubbers, and clean industrial heat.'
+        : topCategory === 'Construction & Road Dust'
+          ? 'Enforce mechanized road sweeping, covered haulage, and vegetative dust buffers on bare soil.'
+          : topCategory === 'Agriculture & Biomass Burning'
+            ? 'Replace crop/waste burning with residue mulching, clean cooking fuels, and burn-ban enforcement.'
+            : 'Target clean household energy, transit electrification, and upwind emission controls together.';
+
+  const speciesText =
+    params.topSpeciesNames.length > 0 ? ` (${params.topSpeciesNames.slice(0, 2).join(', ')})` : '';
+  const aqiDrop = Math.max(0, params.projected2035BauAqi - params.projected2035ActionAqi);
+
+  const whatWeCanDoSummary: string[] = [
+    `Cut the #1 emission driver (${topCategory ?? 'local combustion'}): ${primaryLever}`,
+    `Plant up to ${params.plantableTrees.toLocaleString()} climate-matched native trees${speciesText} across ${params.plantableHectares.toLocaleString()} ha of roadside, school, and upwind buffer zones.`,
+    aqiDrop > 0
+      ? `Combined action bends ${params.locationName}'s 2035 outlook from ${params.projected2035BauAqi} AQI down to ${params.projected2035ActionAqi} AQI (−${aqiDrop} pts).`
+      : `Sustain clean-air safeguards, continuous stack/traffic controls, and mature canopy protection to keep ${params.locationName} in the Good band as the city grows.`,
+  ];
+
+  return { affectedByFactors, whatWeCanDoSummary };
 }

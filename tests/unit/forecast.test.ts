@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildHistoricalDriversAndActions,
   computeTrendSummary,
   projectFutureAqi,
   simulateInterventionSeries,
@@ -46,5 +47,44 @@ describe('Forecasting and What-If Simulator', () => {
     expect(sim).toHaveLength(3);
     expect(sim[2]!.avgAqi).toBeLessThan(bau[2]!.avgAqi);
     expect(sim[2]!.dataType).toBe('projected-intervention');
+  });
+
+  it('summarizes what affected historical AQI and what actions reduce it', () => {
+    const out = buildHistoricalDriversAndActions({
+      locationName: 'Delhi',
+      annualSeries: SAMPLE_HISTORY,
+      percentChange5Year: 13.3,
+      trendDirection: 'worsening',
+      worstSeason: 'Late Autumn – Winter inversions',
+      climateZone: 'Humid Subtropical',
+      inversionRisk: 'high',
+      windSpeedKmh: 5,
+      windCardinal: 'NW',
+      sources: [
+        {
+          category: 'Vehicular Traffic & Transport',
+          sharePercent: 42,
+          confidence: 'estimated',
+          explanation: 'High NO2 corridors.',
+        },
+        {
+          category: 'Agriculture & Biomass Burning',
+          sharePercent: 30,
+          confidence: 'estimated',
+          explanation: 'Seasonal crop burning.',
+        },
+      ],
+      plantableTrees: 45_000,
+      plantableHectares: 180,
+      topSpeciesNames: ['Neem', 'Peepal'],
+      projected2035BauAqi: 155,
+      projected2035ActionAqi: 92,
+    });
+
+    expect(out.affectedByFactors.length).toBeGreaterThanOrEqual(3);
+    expect(out.affectedByFactors.join(' ')).toContain('worsened by 13.3%');
+    expect(out.affectedByFactors.join(' ')).toContain('Vehicular Traffic & Transport');
+    expect(out.whatWeCanDoSummary.join(' ')).toContain('45,000');
+    expect(out.whatWeCanDoSummary.join(' ')).toContain('155 AQI down to 92 AQI');
   });
 });

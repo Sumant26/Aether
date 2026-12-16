@@ -403,7 +403,9 @@ describe('Dashboard React Components', () => {
     });
 
     render(<HomePage />);
-    expect(screen.getByText('Tokyo, Japan')).toBeInTheDocument();
+    expect(screen.getAllByText('Tokyo, Japan').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('What Affected AQI Over the Years in Tokyo')).toBeInTheDocument();
+    expect(screen.getByText('What We Can Do About It')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Trees & Species'));
     expect(screen.getByText('Yoyogi Park (park)')).toBeInTheDocument();
@@ -430,8 +432,22 @@ describe('Dashboard React Components', () => {
     expect(useAetherStore.getState().theme).toBe('dark');
   });
 
-  it('renders CleanRoutePanel cleanly', () => {
-    render(<CleanRoutePanel report={MOCK_REPORT} />);
+  it('renders CleanRoutePanel cleanly and updates origin when location changes', () => {
+    const { rerender } = render(<CleanRoutePanel report={MOCK_REPORT} />);
     expect(screen.getByText('Find Cleanest Route')).toBeInTheDocument();
+    expect((screen.getByLabelText('Origin Latitude') as HTMLInputElement).value).toBe('35.6762');
+
+    const movedReport: LocationAnalysisReport = {
+      ...MOCK_REPORT,
+      location: {
+        ...MOCK_REPORT.location,
+        name: 'Osaka',
+        displayName: 'Osaka, Japan',
+        lat: 34.6937,
+        lon: 135.5023,
+      },
+    };
+    rerender(<CleanRoutePanel report={movedReport} />);
+    expect((screen.getByLabelText('Origin Latitude') as HTMLInputElement).value).toBe('34.6937');
   });
 });

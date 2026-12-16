@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bell, Sprout, Trash2 } from 'lucide-react';
 import { useAetherStore } from '@/store/useAetherStore';
 import type { LocationAnalysisReport } from '@/types/aether';
@@ -27,6 +27,12 @@ export function CommunityAndWatchlistPanel({ report }: Props) {
   const [treeCount, setTreeCount] = useState(25);
   const [plantedBy, setPlantedBy] = useState('Neighborhood Drive');
   const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    setSpeciesName(
+      report.treeIntelligence.nativeRecommendedSpecies[0]?.commonName ?? 'Native Canopy'
+    );
+  }, [report.location.lat, report.location.lon, report.treeIntelligence.nativeRecommendedSpecies]);
 
   async function handleLogSubmit(e: React.FormEvent) {
     e.preventDefault();

@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowRight, History, ShieldCheck } from 'lucide-react';
 import {
   Area,
   CartesianGrid,
@@ -12,7 +13,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { simulateInterventionSeries } from '@/lib/science/forecast';
+import {
+  buildHistoricalDriversAndActions,
+  simulateInterventionSeries,
+} from '@/lib/science/forecast';
 import { useAetherStore } from '@/store/useAetherStore';
 import type { LocationAnalysisReport } from '@/types/aether';
 
@@ -73,7 +77,7 @@ function TrendsCustomTooltip({
 }
 
 export function AqiTrendsChart({ report }: Props) {
-  const { simulation, theme } = useAetherStore();
+  const { simulation, theme, setActiveTab } = useAetherStore();
   const { historicalTrends, futureProjection, treeIntelligence } = report;
   const isDark = theme === 'dark';
 
@@ -106,12 +110,39 @@ export function AqiTrendsChart({ report }: Props) {
   const finalSim = liveSimSeries[liveSimSeries.length - 1]?.avgAqi ?? finalBau;
   const deltaPoints = finalBau - finalSim;
 
+  const fallbackAnalysis = buildHistoricalDriversAndActions({
+    locationName: report.location.name,
+    annualSeries: historicalTrends.annualSeries,
+    percentChange5Year: historicalTrends.percentChange5Year,
+    trendDirection: historicalTrends.trendDirection,
+    worstSeason: historicalTrends.worstSeason,
+    climateZone: report.otherDetails.climateZone,
+    inversionRisk: report.otherDetails.inversionRisk,
+    windSpeedKmh: report.otherDetails.weather.windSpeedKmh,
+    windCardinal: report.otherDetails.weather.windCardinal,
+    sources: report.sourceAttribution,
+    plantableTrees: treeIntelligence.requirementAnalysis.realisticPlantableCapacityTrees,
+    plantableHectares: treeIntelligence.requirementAnalysis.availablePlantableHectares,
+    topSpeciesNames: treeIntelligence.nativeRecommendedSpecies.map((s) => s.commonName),
+    projected2035BauAqi: finalBau,
+    projected2035ActionAqi: finalSim,
+  });
+
+  const affectedByFactors =
+    historicalTrends.affectedByFactors && historicalTrends.affectedByFactors.length > 0
+      ? historicalTrends.affectedByFactors
+      : fallbackAnalysis.affectedByFactors;
+  const whatWeCanDoSummary =
+    historicalTrends.whatWeCanDoSummary && historicalTrends.whatWeCanDoSummary.length > 0
+      ? historicalTrends.whatWeCanDoSummary
+      : fallbackAnalysis.whatWeCanDoSummary;
+
   return (
     <section className="rounded-2xl border border-[#e3dfd4] bg-white p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)] dark:border-[#332f29] dark:bg-[#1d1b18] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_8px_24px_rgba(0,0,0,0.28)] sm:p-6">
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h3 className="font-editorial text-lg text-[#1c1b18] dark:text-[#f2efe9] sm:text-xl">
-            Historical Trajectory &amp; 2035 Outlook
+            AQI Over the Years &amp; 2035 Outlook — {report.location.name}
           </h3>
           <p className="mt-0.5 text-xs text-[#666158] dark:text-[#b9b2a6]">
             {historicalTrends.dataNote} · {historicalTrends.worstSeason}
@@ -196,6 +227,59 @@ export function AqiTrendsChart({ report }: Props) {
             />
           </ComposedChart>
         </ResponsiveContainer>
+      </div>
+
+      {/* Multi-Year Drivers & Local Solutions */}
+      <div className="mt-5 grid gap-4 border-t border-[#e3dfd4] pt-5 dark:border-[#332f29] lg:grid-cols-2">
+        <div className="rounded-xl border border-[#b86b35]/20 bg-[#fdf5ee]/65 p-4 dark:border-[#d98752]/25 dark:bg-[#2c2119]/55">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#9a5223] dark:text-[#f0b48a]">
+            <History className="h-3.5 w-3.5 shrink-0" />
+            <span>What Affected AQI Over the Years in {report.location.name}</span>
+          </div>
+          <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-[#5f5a52] dark:text-[#b9b2a6]">
+            {affectedByFactors.map((factor, idx) => (
+              <li key={idx} className="flex gap-2">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#b86b35] dark:bg-[#e59d6c]" />
+                <span>{factor}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-xl border border-[#2b6a53]/20 bg-[#eaf2ee]/65 p-4 dark:border-[#5ca98b]/25 dark:bg-[#20342c]/60">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#225442] dark:text-[#9bd4bc]">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              <span>What We Can Do About It</span>
+            </div>
+            <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-[#225442]/90 dark:text-[#c7e9d8]">
+              {whatWeCanDoSummary.map((action, idx) => (
+                <li key={idx} className="flex gap-2">
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2b6a53] dark:bg-[#5ca98b]" />
+                  <span>{action}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="mt-3.5 flex flex-wrap gap-2 border-t border-[#2b6a53]/15 pt-3 dark:border-[#5ca98b]/20">
+            <button
+              type="button"
+              onClick={() => setActiveTab('actions')}
+              className="inline-flex items-center gap-1 rounded-full bg-[#2b6a53] px-3 py-1 text-[11px] font-medium text-white transition hover:bg-[#225442] dark:bg-[#5ca98b] dark:text-[#141311]"
+            >
+              <span>Full Action Playbook</span>
+              <ArrowRight className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('trees')}
+              className="inline-flex items-center gap-1 rounded-full border border-[#2b6a53]/30 bg-white/80 px-3 py-1 text-[11px] font-medium text-[#225442] transition hover:bg-white dark:border-[#5ca98b]/30 dark:bg-[#1d1b18]/80 dark:text-[#9bd4bc]"
+            >
+              <span>Native Trees &amp; Zones</span>
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   );

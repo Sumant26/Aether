@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import * as turf from '@turf/turf';
 import { Bike, Footprints, Loader2, Route } from 'lucide-react';
 import { LANGUAGES } from '@/lib/i18n/translations';
@@ -34,6 +34,15 @@ export function CleanRoutePanel({ report }: Props) {
   );
   const [mode, setMode] = useState<'foot' | 'cycling'>('foot');
 
+  useEffect(() => {
+    const nextCenter = turf.point([report.location.lon, report.location.lat]);
+    const nextDest = turf.destination(nextCenter, 2.6, 52, { units: 'kilometers' });
+    setFromLat(Number(report.location.lat.toFixed(4)));
+    setFromLon(Number(report.location.lon.toFixed(4)));
+    setToLat(Math.round(nextDest.geometry.coordinates[1]! * 10000) / 10000);
+    setToLon(Math.round(nextDest.geometry.coordinates[0]! * 10000) / 10000);
+  }, [report.location.lat, report.location.lon]);
+
   function applySampleCorridor(bearing: number, distKm: number) {
     const dest = turf.destination(center, distKm, bearing, { units: 'kilometers' });
     setFromLat(Number(report.location.lat.toFixed(4)));
@@ -49,7 +58,7 @@ export function CleanRoutePanel({ report }: Props) {
           {t.sections.cleanRouteTitle}
         </h3>
         <p className="text-xs text-[#666158] dark:text-[#b9b2a6]">
-          Compares alternative walking or cycling paths by nearby sensor PM2.5 and tree canopy shade
+          Compares alternative walking or cycling paths in {report.location.name} by nearby sensor PM2.5 and tree canopy shade
         </p>
       </div>
 

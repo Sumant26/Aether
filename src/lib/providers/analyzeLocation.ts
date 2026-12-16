@@ -10,6 +10,7 @@ import {
   getBiomeSpeciesRecommendations,
 } from '@/lib/science/climateAndSpecies';
 import {
+  buildHistoricalDriversAndActions,
   computeTrendSummary,
   projectFutureAqi,
   simulateInterventionSeries,
@@ -140,7 +141,6 @@ export async function analyzeLocation(params: AnalyzeParams): Promise<LocationAn
       fastAirRes,
       ecologyRes,
       satelliteRes,
-      livePolicyRes,
     ] = await Promise.allSettled([
       resolvedLocPromise,
       fetchWeatherContext(roundedLat, roundedLon),
@@ -162,12 +162,6 @@ export async function analyzeLocation(params: AnalyzeParams): Promise<LocationAn
             climateZone: estClimate,
           })
         : Promise.resolve(null),
-      phase === 'complete' && params.locationOverride?.name
-        ? fetchLiveCityPolicyAndCompanies({
-            cityName: params.locationOverride.name,
-            countryName: params.locationOverride.country,
-          })
-        : Promise.resolve({ policies: [], companies: [] }),
     ]);
 
     const resolvedLoc: GeoLocation =
@@ -242,36 +236,45 @@ export async function analyzeLocation(params: AnalyzeParams): Promise<LocationAn
       ecology.observedSpecies
     );
 
-    // Phase 2 parallel enrichments (grid-cached CAMS archive, sensors, wind/fire cone, species photos)
-    const [histData, groundSensors, windAndFire, recommended] = await Promise.all([
-      phase === 'complete'
-        ? fetchGridCachedHistoricalArchive(roundedLat, roundedLon, currentAqi.pollutants)
-        : Promise.resolve(fastAir.baselineHistory),
-      fetchGroundSensorStations({
-        lat: roundedLat,
-        lon: roundedLon,
-        radiusKm,
-        baselinePm25: currentAqi.pollutants.pm25,
-        locationName: resolvedLoc.name,
-      }),
-      phase === 'complete'
-        ? fetchWindVectorsAndSmokeHotspots({
-            lat: roundedLat,
-            lon: roundedLon,
-            radiusKm,
-            windSpeedKmh: weather.windSpeedKmh,
-            windDirectionDeg: weather.windDirectionDeg,
-          })
-        : Promise.resolve({
-            windVectors: [],
-            fireHotspots: [],
-            smokeTrajectory: {
-              hasIncomingPlume: false,
-              arrivalSummary: 'Checking upwind fire & aerosol trajectory...',
-            },
-          }),
-      phase === 'complete' ? enrichSpeciesWithPhotos(rawRecommended) : Promise.resolve(rawRecommended),
-    ]);
+    // Phase 2 parallel enrichments (grid-cached CAMS archive, sensors, wind/fire cone, species photos, live city policies)
+    const [histData, groundSensors, windAndFire, recommended, livePolicySettled] =
+      await Promise.all([
+        phase === 'complete'
+          ? fetchGridCachedHistoricalArchive(roundedLat, roundedLon, currentAqi.pollutants)
+          : Promise.resolve(fastAir.baselineHistory),
+        fetchGroundSensorStations({
+          lat: roundedLat,
+          lon: roundedLon,
+          radiusKm,
+          baselinePm25: currentAqi.pollutants.pm25,
+          locationName: resolvedLoc.name,
+        }),
+        phase === 'complete'
+          ? fetchWindVectorsAndSmokeHotspots({
+              lat: roundedLat,
+              lon: roundedLon,
+              radiusKm,
+              windSpeedKmh: weather.windSpeedKmh,
+              windDirectionDeg: weather.windDirectionDeg,
+            })
+          : Promise.resolve({
+              windVectors: [],
+              fireHotspots: [],
+              smokeTrajectory: {
+                hasIncomingPlume: false,
+                arrivalSummary: 'Checking upwind fire & aerosol trajectory...',
+              },
+            }),
+        phase === 'complete'
+          ? enrichSpeciesWithPhotos(rawRecommended)
+          : Promise.resolve(rawRecommended),
+        phase === 'complete'
+          ? fetchLiveCityPolicyAndCompanies({
+              cityName: resolvedLoc.name,
+              countryName: resolvedLoc.country,
+            }).catch(() => ({ policies: [], companies: [] }))
+          : Promise.resolve({ policies: [], companies: [] }),
+      ]);
 
     const boundaryData = customBoundary
       ? { boundaryGeoJson: customBoundary.boundaryGeoJson, areaKm2: customBoundary.areaKm2 }
@@ -414,10 +417,7 @@ export async function analyzeLocation(params: AnalyzeParams): Promise<LocationAn
       cityName: resolvedLoc.name,
     });
 
-    const livePolicy =
-      livePolicyRes.status === 'fulfilled'
-        ? livePolicyRes.value
-        : { policies: [], companies: [] };
+    const livePolicy = livePolicySettled;
 
     const governmentInitiatives = [
       ...livePolicy.policies,
@@ -433,6 +433,29 @@ export async function analyzeLocation(params: AnalyzeParams): Promise<LocationAn
       elevationMeters,
       weather.humidityPercent
     );
+
+    const projected2035BauAqi = bauSeries[bauSeries.length - 1]?.avgAqi ?? currentAqi.usAqi;
+    const projected2035ActionAqi =
+      recommendedInterventionSeries[recommendedInterventionSeries.length - 1]?.avgAqi ??
+      projected2035BauAqi;
+
+    const { affectedByFactors, whatWeCanDoSummary } = buildHistoricalDriversAndActions({
+      locationName: resolvedLoc.name,
+      annualSeries: histData.annualSeries,
+      percentChange5Year: trendSummary.percentChange5Year,
+      trendDirection: trendSummary.trendDirection,
+      worstSeason: histData.worstSeason,
+      climateZone,
+      inversionRisk,
+      windSpeedKmh: weather.windSpeedKmh,
+      windCardinal: weather.windCardinal,
+      sources: sourceAttribution,
+      plantableTrees: treeCapacity.requirementAnalysis.realisticPlantableCapacityTrees,
+      plantableHectares: treeCapacity.requirementAnalysis.availablePlantableHectares,
+      topSpeciesNames: recommended.map((s) => s.commonName),
+      projected2035BauAqi,
+      projected2035ActionAqi,
+    });
 
     const report: LocationAnalysisReport = {
       phase,
@@ -450,6 +473,8 @@ export async function analyzeLocation(params: AnalyzeParams): Promise<LocationAn
         trendDirection: trendSummary.trendDirection,
         worstSeason: histData.worstSeason,
         dataNote: histData.dataNote,
+        affectedByFactors,
+        whatWeCanDoSummary,
       },
       futureProjection: {
         bauSeries,
