@@ -88,10 +88,10 @@ export function simulateInterventionSeries(
   baseYear: number
 ): AnnualAqiPoint[] {
   const safeArea = Math.max(1, analysisAreaKm2);
-  // Scientific cap: urban trees alone typically cap around 6-8% area-wide PM2.5 reduction
-  // even at high density (~2,000+ mature trees/km²).
+  // Scientific cap: dense urban & peri-urban canopy + roadside vegetative barriers
+  // cap around ~9% area-wide PM2.5 reduction at high density (~4,500+ trees/km²).
   const treeDensityPerKm2 = params.treesToPlant / safeArea;
-  const maxTreeReduction = Math.min(0.08, (treeDensityPerKm2 / 3000) * 0.08);
+  const maxTreeReduction = Math.min(0.09, (treeDensityPerKm2 / 4500) * 0.09);
 
   const evReduction = (params.evAdoptionPercent / 100) * 0.24;
   const industryReduction = (params.industrialScrubberPercent / 100) * 0.26;

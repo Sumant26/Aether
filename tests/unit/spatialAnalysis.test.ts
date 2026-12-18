@@ -57,7 +57,7 @@ describe('Turf.js geospatial boundary, existing canopy & planting zones', () => 
     expect(zones).toHaveLength(4);
     for (const z of zones) {
       expect(z.areaHectares).toBeGreaterThan(0);
-      expect(z.estimatedTrees).toBe(z.areaHectares * 280);
+      expect(z.estimatedTrees).toBe(z.areaHectares * 450);
       expect(z.recommendedTrees.length).toBeGreaterThan(0);
       expect(turf.area(z.geometry)).toBeGreaterThan(0);
     }

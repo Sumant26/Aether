@@ -244,7 +244,7 @@ export function generatePriorityPlantingZones(params: {
       2,
       Math.round(availablePlantableHectares * tpl.shareOfPlantable)
     );
-    const estimatedTrees = zoneHectares * 280;
+    const estimatedTrees = zoneHectares * 450;
     const rawBox = turf.bbox(polygon);
     const bbox: [number, number, number, number] = [rawBox[0], rawBox[1], rawBox[2], rawBox[3]];
 

@@ -149,7 +149,7 @@ export function CommunityAndWatchlistPanel({ report }: Props) {
             type="number"
             required
             min={1}
-            max={100000}
+            max={5000000}
             aria-label="Number of trees planted"
             value={treeCount}
             onChange={(e) => setTreeCount(Number(e.target.value))}

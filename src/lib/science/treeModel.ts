@@ -88,13 +88,13 @@ export function analyzeTreeCapacityAndRequirements(params: {
   );
 
   // Realistic available plantable land in urban/peri-urban zones:
-  // ~6% to 18% of non-canopy area depending on density & climate
+  // Includes street verges, parks, school/hospital grounds, rail/canal corridors, and pocket forests
   const nonCanopyHectares = Math.max(0, analysisAreaKm2 * 100 * (1 - canopyCoverPercent / 100));
   const plantableShare =
-    climateZone === 'Arid / Semi-Arid' ? 0.06 : canopyCoverPercent > 45 ? 0.08 : 0.14;
+    climateZone === 'Arid / Semi-Arid' ? 0.12 : canopyCoverPercent > 45 ? 0.15 : 0.24;
   const availablePlantableHectares = Math.round(nonCanopyHectares * plantableShare);
-  // ~280 urban/roadside/park trees per plantable hectare
-  const realisticPlantableCapacityTrees = availablePlantableHectares * 280;
+  // ~450 mixed urban street, park & dense Miyawaki pocket-forest trees per plantable hectare
+  const realisticPlantableCapacityTrees = availablePlantableHectares * 450;
 
   const maxTreeReductionRatio = Math.min(
     0.075,

@@ -10,20 +10,21 @@ interface Props {
 
 export function WhatIfSimulator({ report }: Props) {
   const { simulation, updateSimulation, resetSimulation } = useAetherStore();
-  const maxPlantable = Math.max(
+  const inAirshedCapacity = Math.max(
     10_000,
     report.treeIntelligence.requirementAnalysis.realisticPlantableCapacityTrees
   );
+  const maxPlantable = Math.max(500_000, inAirshedCapacity * 2);
 
   const sliders = [
     {
       label: 'Native Trees Planted',
       value: simulation.treesToPlant,
       max: maxPlantable,
-      step: Math.max(500, Math.round(maxPlantable / 40)),
+      step: Math.max(1_000, Math.round(maxPlantable / 50)),
       unit: ' trees',
       onChange: (val: number) => updateSimulation({ treesToPlant: val }),
-      hint: `Plantable open-land capacity: ${maxPlantable.toLocaleString()} trees`,
+      hint: `In-airshed open capacity: ${inAirshedCapacity.toLocaleString()} trees (slider supports up to ${maxPlantable.toLocaleString()} with peri-urban belts)`,
     },
     {
       label: 'EV & Clean Transit Shift',

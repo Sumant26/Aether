@@ -196,7 +196,7 @@ export const useAetherStore = create<AetherState>((set, get) => ({
       },
       simulation: {
         ...state.simulation,
-        treesToPlant: Math.min(cap, Math.max(5_000, state.simulation.treesToPlant)),
+        treesToPlant: Math.min(cap * 2, Math.max(5_000, state.simulation.treesToPlant)),
       },
     }));
   },
@@ -236,7 +236,7 @@ export const useAetherStore = create<AetherState>((set, get) => ({
     set({
       simulation: {
         ...DEFAULT_SIMULATION,
-        treesToPlant: cap ? Math.min(cap, 50_000) : DEFAULT_SIMULATION.treesToPlant,
+        treesToPlant: cap ? Math.min(cap, 250_000) : DEFAULT_SIMULATION.treesToPlant,
       },
     });
   },
@@ -290,7 +290,7 @@ export const useAetherStore = create<AetherState>((set, get) => ({
         commuteRoutes: [],
         simulation: {
           ...DEFAULT_SIMULATION,
-          treesToPlant: Math.min(cap, 50_000),
+          treesToPlant: Math.min(cap, 250_000),
         },
       });
       return;
@@ -331,7 +331,7 @@ export const useAetherStore = create<AetherState>((set, get) => ({
         error: null,
         simulation: {
           ...DEFAULT_SIMULATION,
-          treesToPlant: Math.min(fastCap, 50_000),
+          treesToPlant: Math.min(fastCap, 250_000),
         },
       });
 
@@ -359,7 +359,7 @@ export const useAetherStore = create<AetherState>((set, get) => ({
           },
           simulation: {
             ...state.simulation,
-            treesToPlant: Math.min(fullCap, 50_000),
+            treesToPlant: Math.min(fullCap, 250_000),
           },
         }));
         void get().loadTreePlantings(fullData.location.lat, fullData.location.lon);
@@ -409,7 +409,7 @@ export const useAetherStore = create<AetherState>((set, get) => ({
         error: null,
         simulation: {
           ...DEFAULT_SIMULATION,
-          treesToPlant: Math.min(cap, 50_000),
+          treesToPlant: Math.min(cap, 250_000),
         },
       });
     } catch (err) {
