@@ -58,6 +58,10 @@ describe('Target AQI Solver', () => {
     expect(reachablePlan.actions.some((a) => a.category === 'trees')).toBe(true);
     expect(reachablePlan.actions.some((a) => a.category === 'transport')).toBe(true);
     expect(reachablePlan.actions.some((a) => a.category === 'industry')).toBe(true);
+    expect(reachablePlan.requirements.hectaresNeeded).toBeGreaterThan(100);
+    expect(reachablePlan.requirements.sensorsNeeded).toBeGreaterThanOrEqual(6);
+    expect(reachablePlan.requirements.indoorHepaAch).toBe(5);
+    expect(reachablePlan.requirements.costAndRoi.totalInterventionBudgetUsd).toBeGreaterThan(0);
 
     const extremePlan = solveTargetAqiPlan({
       report: SAMPLE_REPORT,

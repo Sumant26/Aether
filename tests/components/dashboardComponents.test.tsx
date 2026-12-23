@@ -482,7 +482,11 @@ describe('Dashboard React Components', () => {
 
     fireEvent.change(startInput, { target: { value: '200' } });
     fireEvent.change(goalInput, { target: { value: '50' } });
-    expect(screen.getByText(/Trees Needed/)).toBeInTheDocument();
+    expect(screen.getByText(/Trees & Land Required/)).toBeInTheDocument();
+    expect(screen.getByText(/Species & Locations Required/)).toBeInTheDocument();
+    expect(screen.getByText(/Sensors & Indoor Gear Required/)).toBeInTheDocument();
+    expect(screen.getByText(/Policies & Safeguards Required/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Switch location for AQI requirements')).toBeInTheDocument();
     expect(screen.getByText(/Electrify Buses, 2\/3-Wheelers & Freight/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Apply Plan to Simulator & Map/ }));

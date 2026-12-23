@@ -1,5 +1,6 @@
-import type { LocationAnalysisReport, SimulationParams } from '@/types/aether';
+import type { CostAndRoiBreakdown, LocationAnalysisReport, SimulationParams } from '@/types/aether';
 import { classifyUsAqi, estimatePm25FromUsAqi } from './aqi';
+import { calculateCostAndRoi } from './costAndRoi';
 import { computePostPlantingMapProjection } from './treeModel';
 
 export interface TargetAqiActionItem {
@@ -9,6 +10,18 @@ export interface TargetAqiActionItem {
   estimatedAqiDrop: number;
   category: 'trees' | 'transport' | 'industry' | 'waste-cooking' | 'dust' | 'health';
   detail: string;
+}
+
+export interface TargetAqiRequirementsManifest {
+  hectaresNeeded: number;
+  availablePlantableHectares: number;
+  recommendedSpecies: string[];
+  priorityLocations: string[];
+  sensorsNeeded: number;
+  indoorHepaAch: number;
+  sampleRoomCadrM3h: number;
+  costAndRoi: CostAndRoiBreakdown;
+  policySafeguards: string[];
 }
 
 export interface TargetAqiPlan {
@@ -27,7 +40,59 @@ export interface TargetAqiPlan {
   canReachTarget: boolean;
   recommendedSimulation: SimulationParams;
   actions: TargetAqiActionItem[];
+  requirements: TargetAqiRequirementsManifest;
   summaryText: string;
+}
+
+function buildRequirementsManifest(params: {
+  report: LocationAnalysisReport;
+  treesNeeded: number;
+  startingAqi: number;
+  startingPm25: number;
+  reductionFraction: number;
+}): TargetAqiRequirementsManifest {
+  const { report, treesNeeded, startingAqi, startingPm25, reductionFraction } = params;
+  const safeAreaKm2 = Math.max(0.5, report.treeIntelligence.analysisAreaKm2);
+  const hectaresNeeded = Math.max(1, Math.round(treesNeeded / 450));
+  const availablePlantableHectares =
+    report.treeIntelligence.requirementAnalysis.availablePlantableHectares;
+  const recommendedSpecies = report.treeIntelligence.nativeRecommendedSpecies
+    .slice(0, 4)
+    .map((s) => `${s.commonName} (${s.scientificName})`);
+  const priorityLocations = (report.actionPlaybook?.whereToDoIt?.zones ?? [])
+    .slice(0, 4)
+    .map((z) => z.label);
+  const sensorsNeeded = Math.max(6, Math.round(safeAreaKm2 / 5));
+  const indoorHepaAch = startingAqi > 100 ? 5 : 4;
+  // Standard 25 m² room with 2.8 m ceiling = 70 m³
+  const sampleRoomCadrM3h = 70 * indoorHepaAch;
+
+  const costAndRoi = calculateCostAndRoi({
+    plantableTrees: treesNeeded,
+    currentPm25: startingPm25,
+    targetPm25ReductionFraction: Math.max(0.05, reductionFraction),
+    analysisAreaKm2: safeAreaKm2,
+    population: report.location.population,
+  });
+
+  const policySafeguards = [
+    'No Net Canopy Loss ordinance + 36-month drip-irrigation contracts for all new saplings',
+    '24/7 continuous stack emission telemetry and automatic high-AQI construction/boiler pauses',
+    'Low-emission transit priority zones, electric bus procurement, and protected bike corridors',
+    'Zero open waste/crop burning enforcement paired with decentralized composting',
+  ];
+
+  return {
+    hectaresNeeded,
+    availablePlantableHectares,
+    recommendedSpecies,
+    priorityLocations,
+    sensorsNeeded,
+    indoorHepaAch,
+    sampleRoomCadrM3h,
+    costAndRoi,
+    policySafeguards,
+  };
 }
 
 /**
@@ -113,6 +178,13 @@ export function solveTargetAqiPlan(params: {
             'Keep EV bus lanes, continuous boiler telemetry, and zero open waste burning enforced so growth never pushes AQI above target.',
         },
       ],
+      requirements: buildRequirementsManifest({
+        report,
+        treesNeeded: maintenanceTrees,
+        startingAqi,
+        startingPm25,
+        reductionFraction: 0.1,
+      }),
       summaryText: `${report.location.name} is already at ${startingAqi} AQI (≤ target ${targetAqi}). Planting ${maintenanceTrees.toLocaleString()} preventive buffer trees and keeping clean-air safeguards locked in protects air quality long term.`,
     };
   }
@@ -294,6 +366,13 @@ export function solveTargetAqiPlan(params: {
     canReachTarget,
     recommendedSimulation,
     actions,
+    requirements: buildRequirementsManifest({
+      report,
+      treesNeeded,
+      startingAqi,
+      startingPm25,
+      reductionFraction: Math.max(0.05, (startingPm25 - estimatePm25FromUsAqi(finalProj.projectedAqiFullPlan)) / Math.max(1, startingPm25)),
+    }),
     summaryText,
   };
 }
