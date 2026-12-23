@@ -153,9 +153,10 @@ export function generatePriorityPlantingZones(params: {
 
   const primaryTrees = recommendedSpeciesNames.slice(0, 2);
   const secondaryTrees = recommendedSpeciesNames.slice(1, 3);
-  const firstVulnerable = vulnerableSites[0];
+  const allSpecies =
+    recommendedSpeciesNames.length > 0 ? recommendedSpeciesNames : ['Hardy native windbreak'];
 
-  const zoneTemplates: Array<{
+  interface ZoneTemplate {
     id: string;
     label: string;
     zoneType: PlantingZoneFeature['zoneType'];
@@ -167,66 +168,152 @@ export function generatePriorityPlantingZones(params: {
     recommendedTrees: string[];
     rationale: string;
     anchor?: { lat: number; lon: number };
-  }> = [
-    {
-      id: 'zone-roadside-buffer',
-      label: 'Add Roadside Hedge & Canopy Buffer',
+  }
+
+  const zoneTemplates: ZoneTemplate[] = [];
+
+  // 1. Roadside tree & hedge corridors (from distinct OSM roads or directional axes)
+  const uniqueRoads: Array<{ lat: number; lon: number; name?: string }> = [];
+  for (const r of roadAnchors) {
+    if (
+      !uniqueRoads.some(
+        (u) => Math.hypot(u.lat - r.lat, u.lon - r.lon) < 0.008 || (u.name && u.name === r.name)
+      )
+    ) {
+      uniqueRoads.push(r);
+    }
+    if (uniqueRoads.length >= 3) break;
+  }
+
+  const roadFallbackBearings = [(windDirectionDeg + 90) % 360, (windDirectionDeg + 270) % 360];
+  const roadSlots = Math.max(2, uniqueRoads.length);
+  for (let i = 0; i < roadSlots; i++) {
+    const anchor = uniqueRoads[i];
+    const bearing = roadFallbackBearings[i % roadFallbackBearings.length]!;
+    zoneTemplates.push({
+      id: i === 0 ? 'zone-roadside-buffer' : `zone-roadside-buffer-${i + 1}`,
+      label: anchor?.name
+        ? `Roadside Tree & Hedge Corridor (${anchor.name})`
+        : `Roadside Tree & Hedge Corridor ${i + 1}`,
       zoneType: 'roadside-buffer',
-      bearing: (windDirectionDeg + 90) % 360,
-      distanceFraction: 0.25,
-      subRadiusKm: Math.max(0.15, radiusKm * 0.14),
-      priorityScore: 95,
-      shareOfPlantable: 0.24,
+      bearing,
+      distanceFraction: 0.24 + i * 0.14,
+      subRadiusKm: Math.max(0.14, radiusKm * 0.12),
+      priorityScore: 95 - i * 2,
+      shareOfPlantable: 0.12,
       recommendedTrees: primaryTrees.length > 0 ? primaryTrees : ['Native street canopy'],
       rationale:
         'High-priority corridor to intercept tailpipe PM2.5 and NO₂ right next to major traffic arteries.',
-      anchor: roadAnchors[0],
-    },
-    {
-      id: 'zone-upwind-shield',
-      label: 'Add Upwind Industrial / Peri-Urban Greenbelt',
-      zoneType: 'industrial-belt',
-      bearing: windDirectionDeg,
-      distanceFraction: 0.62,
-      subRadiusKm: Math.max(0.22, radiusKm * 0.2),
-      priorityScore: 91,
-      shareOfPlantable: 0.34,
-      recommendedTrees:
-        recommendedSpeciesNames.length > 0 ? recommendedSpeciesNames : ['Hardy native windbreak'],
-      rationale:
-        'Positioned directly upwind to slow particulate advection and filter incoming dust/industrial plumes.',
-    },
-    {
+      anchor,
+    });
+  }
+
+  // 2. Upwind industrial & peri-urban greenbelt
+  zoneTemplates.push({
+    id: 'zone-upwind-shield',
+    label: 'Upwind Industrial & Windbreak Greenbelt',
+    zoneType: 'industrial-belt',
+    bearing: windDirectionDeg,
+    distanceFraction: 0.62,
+    subRadiusKm: Math.max(0.22, radiusKm * 0.19),
+    priorityScore: 92,
+    shareOfPlantable: 0.18,
+    recommendedTrees: allSpecies,
+    rationale:
+      'Positioned directly upwind to slow particulate advection and filter incoming dust/industrial plumes.',
+  });
+
+  // 3. School, hospital & clinic clean-air gardens/shields
+  const civicTargets = vulnerableSites.slice(0, 3);
+  if (civicTargets.length > 0) {
+    civicTargets.forEach((site, idx) => {
+      zoneTemplates.push({
+        id: idx === 0 ? 'zone-school-hospital' : `zone-school-hospital-${idx + 1}`,
+        label: `Clean-Air Tree & Garden Shield (${site.name})`,
+        zoneType: 'school-hospital-shield',
+        bearing: (windDirectionDeg + 180 + idx * 45) % 360,
+        distanceFraction: 0.3 + idx * 0.1,
+        subRadiusKm: Math.max(0.12, radiusKm * 0.11),
+        priorityScore: 94 - idx * 2,
+        shareOfPlantable: 0.08,
+        recommendedTrees: secondaryTrees.length > 0 ? secondaryTrees : primaryTrees,
+        rationale: `Equity-prioritized tree & garden buffer protecting ${site.name} (${site.kind}).`,
+        anchor: site,
+      });
+    });
+  } else {
+    zoneTemplates.push({
       id: 'zone-school-hospital',
-      label: firstVulnerable
-        ? `Add Clean-Air Shield (${firstVulnerable.name})`
-        : 'Add School & Hospital Clean-Air Shield',
+      label: 'School & Hospital Clean-Air Garden Shield',
       zoneType: 'school-hospital-shield',
       bearing: (windDirectionDeg + 200) % 360,
       distanceFraction: 0.32,
       subRadiusKm: Math.max(0.14, radiusKm * 0.13),
-      priorityScore: firstVulnerable ? 94 : 88,
-      shareOfPlantable: 0.15,
+      priorityScore: 89,
+      shareOfPlantable: 0.12,
       recommendedTrees: secondaryTrees.length > 0 ? secondaryTrees : primaryTrees,
-      rationale: firstVulnerable
-        ? `Equity-prioritized vegetative shield protecting ${firstVulnerable.name} (${firstVulnerable.kind}).`
-        : 'Low-allergen evergreen buffers protecting children and medically vulnerable residents.',
-      anchor: firstVulnerable ?? roadAnchors[1],
+      rationale: 'Low-allergen evergreen tree & garden buffers protecting children and clinics.',
+      anchor: roadAnchors[1],
+    });
+  }
+
+  // 4. Urban heat-island cooling pocket forest
+  zoneTemplates.push({
+    id: 'zone-heat-park',
+    label: 'Urban Heat-Island Cooling Pocket Forest',
+    zoneType: 'urban-heat-park',
+    bearing: (windDirectionDeg + 310) % 360,
+    distanceFraction: 0.42,
+    subRadiusKm: Math.max(0.17, radiusKm * 0.15),
+    priorityScore: 86,
+    shareOfPlantable: 0.16,
+    recommendedTrees: primaryTrees.length > 0 ? primaryTrees : ['Dense shade native canopy'],
+    rationale:
+      'Dense Miyawaki-style pocket forest cooling surface heat by 2–4 °C to slow ground-level ozone (O₃).',
+  });
+
+  // 5. Neighborhood community, pollinator & rain gardens
+  zoneTemplates.push(
+    {
+      id: 'zone-community-garden-1',
+      label: 'Community Food & Pollinator Garden (North-East Sector)',
+      zoneType: 'community-garden',
+      bearing: 55,
+      distanceFraction: 0.36,
+      subRadiusKm: Math.max(0.13, radiusKm * 0.11),
+      priorityScore: 84,
+      shareOfPlantable: 0.09,
+      recommendedTrees: secondaryTrees.length > 0 ? secondaryTrees : allSpecies.slice(0, 2),
+      rationale:
+        'Neighborhood native orchard, raised food beds, and dust-trapping hedgerows converting vacant lots into cool green hubs.',
     },
     {
-      id: 'zone-heat-park',
-      label: 'Add Urban Heat-Island Cooling Pocket Forest',
-      zoneType: 'urban-heat-park',
-      bearing: (windDirectionDeg + 310) % 360,
-      distanceFraction: 0.45,
-      subRadiusKm: Math.max(0.18, radiusKm * 0.16),
-      priorityScore: 84,
-      shareOfPlantable: 0.27,
-      recommendedTrees: primaryTrees.length > 0 ? primaryTrees : ['Dense shade native canopy'],
+      id: 'zone-community-garden-2',
+      label: 'Neighborhood Rain & Sensory Garden (South-West Sector)',
+      zoneType: 'community-garden',
+      bearing: 235,
+      distanceFraction: 0.46,
+      subRadiusKm: Math.max(0.13, radiusKm * 0.11),
+      priorityScore: 82,
+      shareOfPlantable: 0.09,
+      recommendedTrees: primaryTrees.length > 0 ? primaryTrees : allSpecies.slice(0, 2),
       rationale:
-        'Dense Miyawaki-style pocket forest cooling surface heat by 2–4 °C to slow ground-level ozone (O₃).',
+        'Bioswale stormwater garden paired with broad-leaf native trees to bind surface dust and cool surrounding blocks.',
     },
-  ];
+    {
+      id: 'zone-peri-urban-belt',
+      label: 'Peri-Urban Agroforestry & Orchard Belt',
+      zoneType: 'peri-urban-greenbelt',
+      bearing: (windDirectionDeg + 145) % 360,
+      distanceFraction: 0.74,
+      subRadiusKm: Math.max(0.2, radiusKm * 0.17),
+      priorityScore: 80,
+      shareOfPlantable: 0.14,
+      recommendedTrees: allSpecies,
+      rationale:
+        'Outer ecological ring combining fruit/nut agroforestry, native windbreaks, and continuous greenway trails.',
+    }
+  );
 
   return zoneTemplates.map((tpl) => {
     const zoneCenter = tpl.anchor

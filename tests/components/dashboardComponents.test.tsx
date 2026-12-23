@@ -388,6 +388,7 @@ describe('Dashboard React Components', () => {
     expect(screen.getByRole('button', { name: 'Draw Area' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Existing Trees' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add Trees Here' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /After Planting/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sensors' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Schools' })).toBeInTheDocument();
     expect(maplibregl.Map).toHaveBeenCalledWith(
@@ -417,6 +418,7 @@ describe('Dashboard React Components', () => {
     expect(screen.getByText('AQI Across All Locations in Tokyo')).toBeInTheDocument();
     expect(screen.getByText('Shinjuku Monitor')).toBeInTheDocument();
     expect(screen.getByText('What Cities With Similar AQI Did to Clean Their Air')).toBeInTheDocument();
+    expect(screen.getByText(/If .* trees planted:/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Trees & Species'));
     expect(screen.getByText('Yoyogi Park (park)')).toBeInTheDocument();

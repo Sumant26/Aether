@@ -54,7 +54,8 @@ describe('Turf.js geospatial boundary, existing canopy & planting zones', () => 
       recommendedSpeciesNames: ['Small-Leaved Linden (Tilia cordata)', 'Field Maple (Acer campestre)'],
     });
 
-    expect(zones).toHaveLength(4);
+    expect(zones.length).toBeGreaterThanOrEqual(8);
+    expect(zones.some((z) => z.zoneType === 'community-garden')).toBe(true);
     for (const z of zones) {
       expect(z.areaHectares).toBeGreaterThan(0);
       expect(z.estimatedTrees).toBe(z.areaHectares * 450);

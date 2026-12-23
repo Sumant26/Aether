@@ -222,7 +222,7 @@ export function ActionPlaybookPanel({ report }: Props) {
 
         <section className="rounded-2xl border border-[#e3dfd4] bg-white p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)] dark:border-[#332f29] dark:bg-[#1d1b18] sm:p-6">
           <h3 className="font-editorial text-lg text-[#1c1b18] dark:text-[#f2efe9]">
-            Where To Add Trees (Click to Highlight)
+            Where To Add Trees &amp; Gardens (Click to Highlight)
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-[#666158] dark:text-[#b9b2a6]">
             {actionPlaybook.whereToDoIt.summary}

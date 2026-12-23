@@ -1,8 +1,11 @@
 import type {
   ClimateZone,
+  LocationAnalysisReport,
   OneTreeImpact,
+  SimulationParams,
   TreeRequirementAnalysis,
 } from '@/types/aether';
+import { classifyUsAqi, computeUsAqiFromPollutants } from './aqi';
 
 /**
  * Estimates annual pollutant removal for a single mature tree using i-Tree Eco
@@ -122,5 +125,103 @@ export function analyzeTreeCapacityAndRequirements(params: {
       survivabilityRisk,
       treeVsSourceGapExplanation: `Planting all ${realisticPlantableCapacityTrees.toLocaleString()} feasible trees across ${availablePlantableHectares.toLocaleString()} ha of open corridors & parks can lower area-wide PM2.5 by ~${estimatedMaxTreeReductionPercent}% (and up to 25% right behind dense roadside hedges). Closing the rest of the AQI gap requires cutting emissions at the source (transport, industry, and burning).`,
     },
+  };
+}
+
+export interface PostPlantingProjection {
+  treesPlanted: number;
+  currentCanopyPercent: number;
+  addedCanopyPercent: number;
+  projectedCanopyPercent: number;
+  projectedTotalTrees: number;
+  currentUsAqi: number;
+  projectedAqiTreesOnly: number;
+  projectedAqiTreesOnlyColor: string;
+  projectedPm25TreesOnly: number;
+  projectedAqiFullPlan: number;
+  projectedAqiFullPlanColor: string;
+}
+
+/**
+ * Computes projected area-wide tree canopy % and AQI improvements if the user's
+ * simulated trees (and optionally all clean-air levers) are planted & mature.
+ */
+export function computePostPlantingMapProjection(
+  report: LocationAnalysisReport,
+  simulation: SimulationParams
+): PostPlantingProjection {
+  const safeAreaKm2 = Math.max(0.5, report.treeIntelligence.analysisAreaKm2);
+  const areaM2 = safeAreaKm2 * 1_000_000;
+  const avgCrownAreaM2 = report.otherDetails.climateZone === 'Arid / Semi-Arid' ? 24 : 38;
+
+  const currentCanopyPercent = report.treeIntelligence.canopyCoverPercent;
+  const addedCanopyPercent =
+    Math.round(((Math.max(0, simulation.treesToPlant) * avgCrownAreaM2) / areaM2) * 100 * 10) / 10;
+  const projectedCanopyPercent = Math.min(
+    88,
+    Math.round((currentCanopyPercent + addedCanopyPercent) * 10) / 10
+  );
+  const projectedTotalTrees =
+    report.treeIntelligence.estimatedTreeCount + Math.max(0, simulation.treesToPlant);
+
+  const treeDensityPerKm2 = Math.max(0, simulation.treesToPlant) / safeAreaKm2;
+  // Area-wide canopy + localized corridor/cooling deposition effect capped realistically at 12%
+  const treePmReduction = Math.min(0.12, (treeDensityPerKm2 / 4500) * 0.095);
+  const p = report.currentAqi.pollutants;
+
+  const projectedPm25TreesOnly = Math.max(
+    1.5,
+    Math.round(p.pm25 * (1 - treePmReduction) * 10) / 10
+  );
+  const treesOnlyPollutants = {
+    pm25: projectedPm25TreesOnly,
+    pm10: Math.max(2, Math.round(p.pm10 * (1 - treePmReduction * 1.15) * 10) / 10),
+    no2: Math.max(1, Math.round(p.no2 * (1 - treePmReduction * 0.65) * 10) / 10),
+    so2: Math.max(0.5, Math.round(p.so2 * (1 - treePmReduction * 0.45) * 10) / 10),
+    o3: Math.max(10, Math.round(p.o3 * (1 - treePmReduction * 0.55) * 10) / 10),
+    co: p.co,
+  };
+  const treesOnlyAqiRaw = computeUsAqiFromPollutants(treesOnlyPollutants).usAqi;
+  const projectedAqiTreesOnly =
+    simulation.treesToPlant > 0
+      ? Math.min(report.currentAqi.usAqi, treesOnlyAqiRaw)
+      : report.currentAqi.usAqi;
+  const projectedAqiTreesOnlyColor = classifyUsAqi(projectedAqiTreesOnly).colorHex;
+
+  const evReduction = (simulation.evAdoptionPercent / 100) * 0.24;
+  const industryReduction = (simulation.industrialScrubberPercent / 100) * 0.26;
+  const wasteReduction = (simulation.cleanCookingAndWasteBanPercent / 100) * 0.22;
+  const dustReduction = (simulation.dustControlPercent / 100) * 0.12;
+  const combinedReduction = Math.min(
+    0.82,
+    treePmReduction + evReduction + industryReduction + wasteReduction + dustReduction
+  );
+
+  const fullPollutants = {
+    pm25: Math.max(1.5, Math.round(p.pm25 * (1 - combinedReduction) * 10) / 10),
+    pm10: Math.max(2, Math.round(p.pm10 * (1 - Math.min(0.85, combinedReduction + dustReduction * 0.5)) * 10) / 10),
+    no2: Math.max(1, Math.round(p.no2 * (1 - Math.min(0.85, evReduction * 2.2 + treePmReduction * 0.6)) * 10) / 10),
+    so2: Math.max(0.5, Math.round(p.so2 * (1 - Math.min(0.85, industryReduction * 2.2)) * 10) / 10),
+    o3: Math.max(10, Math.round(p.o3 * (1 - Math.min(0.65, evReduction * 0.7 + treePmReduction * 0.55)) * 10) / 10),
+    co: Math.max(100, Math.round(p.co * (1 - wasteReduction * 0.8))),
+  };
+  const projectedAqiFullPlan = Math.min(
+    projectedAqiTreesOnly,
+    computeUsAqiFromPollutants(fullPollutants).usAqi
+  );
+  const projectedAqiFullPlanColor = classifyUsAqi(projectedAqiFullPlan).colorHex;
+
+  return {
+    treesPlanted: simulation.treesToPlant,
+    currentCanopyPercent,
+    addedCanopyPercent,
+    projectedCanopyPercent,
+    projectedTotalTrees,
+    currentUsAqi: report.currentAqi.usAqi,
+    projectedAqiTreesOnly,
+    projectedAqiTreesOnlyColor,
+    projectedPm25TreesOnly,
+    projectedAqiFullPlan,
+    projectedAqiFullPlanColor,
   };
 }

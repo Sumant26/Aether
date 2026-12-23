@@ -53,9 +53,25 @@ export function getZonePlantingPrescription(
       };
     case 'school-hospital-shield':
       return {
-        methodTitle: 'Low-Allergen Perimeter Clean-Air Shield',
+        methodTitle: 'Low-Allergen Perimeter Clean-Air Tree & Garden Shield',
         spacing: '3.5 m perimeter double row around playgrounds & entrances',
         careNote: `Uses non-allergenic, low-VOC native evergreens protecting children & patients. ${aridCare}`,
+        centerLat,
+        centerLon,
+      };
+    case 'community-garden':
+      return {
+        methodTitle: 'Raised Pollinator Garden + Shade Tree Canopy',
+        spacing: '1.2 m raised garden beds inside a 5 m native orchard & hedge ring',
+        careNote: `Combines native shrubs, medicinal/edible beds, and dust-capturing shade trees. ${aridCare}`,
+        centerLat,
+        centerLon,
+      };
+    case 'peri-urban-greenbelt':
+      return {
+        methodTitle: 'Agroforestry Windbreak & Multi-Row Orchard Belt',
+        spacing: '4 m × 5 m staggered timber, fruit & pollinator hedgerow strips',
+        careNote: `Stabilizes peri-urban soil against wind erosion while filtering incoming air. ${aridCare}`,
         centerLat,
         centerLon,
       };

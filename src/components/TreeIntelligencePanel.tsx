@@ -223,19 +223,21 @@ export function TreeIntelligencePanel({ report }: Props) {
 
         <section className="rounded-2xl border border-[#e3dfd4] bg-white p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)] dark:border-[#332f29] dark:bg-[#1d1b18] sm:p-6">
           <h3 className="font-editorial text-lg text-[#1c1b18] dark:text-[#f2efe9]">
-            Where to Plant &amp; Which Trees (Click to Focus Map)
+            All Locations for Trees &amp; Gardens (Click to Focus Map)
           </h3>
           <p className="mt-0.5 text-xs text-[#666158] dark:text-[#b9b2a6]">
-            Priority locations, site-matched native species, and exact planting spacing for {report.location.name}.
+            {filteredZones.length} mapped corridors, community gardens, and buffers for {report.location.name}.
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {(
               [
                 { id: 'all', label: 'All Zones' },
                 { id: 'roadside-buffer', label: 'Roadside' },
+                { id: 'community-garden', label: 'Gardens' },
                 { id: 'industrial-belt', label: 'Industrial' },
                 { id: 'school-hospital-shield', label: 'Schools/Hospitals' },
                 { id: 'urban-heat-park', label: 'Heat Parks' },
+                { id: 'peri-urban-greenbelt', label: 'Peri-Urban' },
               ] as const
             ).map((f) => (
               <button

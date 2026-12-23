@@ -170,7 +170,7 @@ export async function fetchLocalEcologyObservations(params: {
 
       if (tags.highway) {
         roadCount++;
-        if (pt && roadAnchors.length < 3) {
+        if (pt && roadAnchors.length < 6) {
           roadAnchors.push({ lat: pt.lat, lon: pt.lon, name: tags.name });
         }
       }

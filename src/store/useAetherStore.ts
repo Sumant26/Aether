@@ -44,6 +44,7 @@ interface AetherState {
   showGroundSensors: boolean;
   showWindAndPlumes: boolean;
   showVulnerableSites: boolean;
+  previewAfterPlanting: boolean;
   isDrawingPolygon: boolean;
   drawnVertices: Array<[number, number]>;
   watchlist: WatchlistEntry[];
@@ -66,6 +67,7 @@ interface AetherState {
   setShowGroundSensors: (show: boolean) => void;
   setShowWindAndPlumes: (show: boolean) => void;
   setShowVulnerableSites: (show: boolean) => void;
+  setPreviewAfterPlanting: (preview: boolean) => void;
   startDrawingPolygon: () => void;
   cancelDrawingPolygon: () => void;
   addDrawnVertex: (coord: [number, number]) => void;
@@ -161,6 +163,7 @@ export const useAetherStore = create<AetherState>((set, get) => ({
   showGroundSensors: true,
   showWindAndPlumes: true,
   showVulnerableSites: true,
+  previewAfterPlanting: false,
   isDrawingPolygon: false,
   drawnVertices: [],
   watchlist: [],
@@ -208,6 +211,7 @@ export const useAetherStore = create<AetherState>((set, get) => ({
   setShowGroundSensors: (showGroundSensors) => set({ showGroundSensors }),
   setShowWindAndPlumes: (showWindAndPlumes) => set({ showWindAndPlumes }),
   setShowVulnerableSites: (showVulnerableSites) => set({ showVulnerableSites }),
+  setPreviewAfterPlanting: (previewAfterPlanting) => set({ previewAfterPlanting }),
 
   startDrawingPolygon: () => set({ isDrawingPolygon: true, drawnVertices: [] }),
   cancelDrawingPolygon: () => set({ isDrawingPolygon: false, drawnVertices: [] }),

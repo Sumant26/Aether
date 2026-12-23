@@ -174,7 +174,7 @@ describe('Cleanest-Air Commute Route Planner, Client Radius Math & i18n', () => 
     expect(doubled.treeIntelligence.estimatedTreeCount).toBeGreaterThan(
       mockReport.treeIntelligence.estimatedTreeCount * 3.5
     );
-    expect(doubled.actionPlaybook.whereToDoIt.zones).toHaveLength(4);
+    expect(doubled.actionPlaybook.whereToDoIt.zones.length).toBeGreaterThanOrEqual(8);
   });
 
   it('provides complete translations and RTL support across 7 languages', () => {

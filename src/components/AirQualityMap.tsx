@@ -8,6 +8,7 @@ import {
   Radio,
   Satellite,
   School,
+  Sparkles,
   Sprout,
   Trees,
   Wind,
@@ -17,6 +18,7 @@ import {
   buildCurvedWindStreamlines,
   createWindChevronImageData,
 } from '@/lib/geo/windStreamlines';
+import { computePostPlantingMapProjection } from '@/lib/science/treeModel';
 import { LANGUAGES } from '@/lib/i18n/translations';
 import { useAetherStore } from '@/store/useAetherStore';
 
@@ -81,6 +83,8 @@ export function AirQualityMap() {
     showGroundSensors,
     showWindAndPlumes,
     showVulnerableSites,
+    previewAfterPlanting,
+    simulation,
     isDrawingPolygon,
     drawnVertices,
     treePlantings,
@@ -90,6 +94,7 @@ export function AirQualityMap() {
     setShowGroundSensors,
     setShowWindAndPlumes,
     setShowVulnerableSites,
+    setPreviewAfterPlanting,
     setSelectedZoneId,
     startDrawingPolygon,
     cancelDrawingPolygon,
@@ -160,7 +165,31 @@ export function AirQualityMap() {
       });
     }
 
-    // 3. Add-trees expansion zones
+    // 3. Add-trees & gardens expansion zones
+    const gardenFillExpr = s.previewAfterPlanting
+      ? [
+          'case',
+          ['==', ['get', 'selected'], true],
+          '#10b981',
+          s.theme === 'dark' ? '#5ca98b' : '#2b6a53',
+        ]
+      : [
+          'case',
+          ['==', ['get', 'selected'], true],
+          '#d98752',
+          ['==', ['get', 'zoneType'], 'community-garden'],
+          '#2e8b57',
+          '#b86b35',
+        ];
+    const gardenOpacityExpr = s.previewAfterPlanting
+      ? ['case', ['==', ['get', 'selected'], true], 0.56, 0.38]
+      : ['case', ['==', ['get', 'selected'], true], 0.44, 0.24];
+    const gardenOutlineExpr = s.previewAfterPlanting
+      ? s.theme === 'dark'
+        ? '#7ec4a7'
+        : '#1f523f'
+      : ['case', ['==', ['get', 'zoneType'], 'community-garden'], '#2e8b57', '#d98752'];
+
     if (!map.getSource('planting-zones')) {
       map.addSource('planting-zones', {
         type: 'geojson',
@@ -171,8 +200,8 @@ export function AirQualityMap() {
         type: 'fill',
         source: 'planting-zones',
         paint: {
-          'fill-color': ['case', ['==', ['get', 'selected'], true], '#d98752', '#b86b35'],
-          'fill-opacity': ['case', ['==', ['get', 'selected'], true], 0.42, 0.22],
+          'fill-color': gardenFillExpr as maplibregl.ExpressionSpecification,
+          'fill-opacity': gardenOpacityExpr as maplibregl.ExpressionSpecification,
         },
       });
       map.addLayer({
@@ -180,11 +209,19 @@ export function AirQualityMap() {
         type: 'line',
         source: 'planting-zones',
         paint: {
-          'line-color': '#d98752',
+          'line-color': gardenOutlineExpr as maplibregl.ExpressionSpecification,
           'line-width': 2,
           'line-dasharray': [3, 2],
         },
       });
+    } else if (typeof map.setPaintProperty === 'function') {
+      if (map.getLayer('planting-zones-fill')) {
+        map.setPaintProperty('planting-zones-fill', 'fill-color', gardenFillExpr);
+        map.setPaintProperty('planting-zones-fill', 'fill-opacity', gardenOpacityExpr);
+      }
+      if (map.getLayer('planting-zones-outline')) {
+        map.setPaintProperty('planting-zones-outline', 'line-color', gardenOutlineExpr);
+      }
     }
 
     const isDarkOrSat = s.theme === 'dark' || s.mapMode === 'satellite';
@@ -515,6 +552,7 @@ export function AirQualityMap() {
           properties: {
             id: z.id,
             label: z.label,
+            zoneType: z.zoneType,
             areaHectares: z.areaHectares,
             estimatedTrees: z.estimatedTrees,
             recommendedTrees: (z.recommendedTrees ?? []).join(', '),
@@ -839,11 +877,22 @@ export function AirQualityMap() {
     markerRef.current?.remove();
     const el = document.createElement('div');
     const activeReport = isReportSynced ? report : null;
-    const colorHex = activeReport?.currentAqi.colorHex ?? '#2b6a53';
-    const aqiValue = activeReport?.currentAqi.usAqi ?? 0;
+    const postPlanting = activeReport
+      ? computePostPlantingMapProjection(activeReport, simulation)
+      : null;
+    const showingProjected = Boolean(previewAfterPlanting && postPlanting);
+
+    const colorHex = showingProjected
+      ? postPlanting!.projectedAqiTreesOnlyColor
+      : activeReport?.currentAqi.colorHex ?? '#2b6a53';
+    const aqiValue = showingProjected
+      ? postPlanting!.projectedAqiTreesOnly
+      : activeReport?.currentAqi.usAqi ?? 0;
     const aqiText = activeReport ? String(aqiValue) : '…';
     const pinLabel = activeReport
-      ? activeReport.location.name
+      ? showingProjected
+        ? `${activeReport.location.name} (After Trees)`
+        : activeReport.location.name
       : selectedLocation.name || 'Resolving…';
     const bg = theme === 'dark' ? '#1d1b18' : '#ffffff';
     const fg = theme === 'dark' ? '#f2efe9' : '#1c1b18';
@@ -858,13 +907,20 @@ export function AirQualityMap() {
         ${pulseRing}
         <div style="background:${bg};color:${fg};border:2.5px solid ${colorHex};box-shadow:0 8px 22px rgba(0,0,0,0.26);" class="relative flex h-11 w-11 items-center justify-center rounded-full font-mono text-xs font-bold tabular-nums">${aqiText}</div>
       </div>
-      <div style="background:${bg};color:${fg};border:1px solid ${borderCol};box-shadow:0 4px 12px rgba(0,0,0,0.16);" class="mt-1 max-w-[175px] truncate rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-tight">${escapeHtml(pinLabel)}${activeReport ? ` · ${aqiValue} AQI` : ''}</div>
+      <div style="background:${bg};color:${fg};border:1px solid ${borderCol};box-shadow:0 4px 12px rgba(0,0,0,0.16);" class="mt-1 max-w-[195px] truncate rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-tight">${escapeHtml(pinLabel)}${activeReport ? ` · ${aqiValue} AQI${showingProjected && postPlanting ? ` · ${postPlanting.projectedCanopyPercent}% cover` : ''}` : ''}</div>
     </div>`;
 
     if (activeReport) {
       el.addEventListener('click', (evt) => {
         evt.stopPropagation();
-        new maplibregl.Popup({ closeButton: true, maxWidth: '270px', offset: 18 })
+        const postHtml = postPlanting
+          ? `<div style="margin-top:5px;padding-top:5px;border-top:1px solid rgba(128,128,128,0.25);font-size:11px;">
+              <strong>If ${postPlanting.treesPlanted.toLocaleString()} trees planted:</strong><br/>
+              AQI: <strong>${postPlanting.currentUsAqi} → ${postPlanting.projectedAqiTreesOnly}</strong> (Full plan: ${postPlanting.projectedAqiFullPlan})<br/>
+              Tree cover: <strong>${postPlanting.currentCanopyPercent}% → ${postPlanting.projectedCanopyPercent}%</strong>
+            </div>`
+          : '';
+        new maplibregl.Popup({ closeButton: true, maxWidth: '280px', offset: 18 })
           .setLngLat([targetLon, targetLat])
           .setHTML(
             `<div style="font-size:12px;line-height:1.45;">
@@ -873,8 +929,8 @@ export function AirQualityMap() {
                 <span style="display:inline-block;padding:1px 7px;border-radius:999px;background:${activeReport.currentAqi.colorHex};color:#fff;font-weight:700;font-size:11px;">${activeReport.currentAqi.usAqi} US AQI</span>
                 <span>${escapeHtml(activeReport.currentAqi.category)}</span>
               </div>
-              <div style="margin-top:4px;font-variant-numeric:tabular-nums;opacity:0.85;">PM2.5: ${activeReport.currentAqi.pollutants.pm25} µg/m³ · Dominant: ${escapeHtml(activeReport.currentAqi.dominantPollutant.toUpperCase())}</div>
-              <div style="margin-top:2px;font-size:11px;opacity:0.7;">${targetLat.toFixed(3)}°, ${targetLon.toFixed(3)}°</div>
+              <div style="margin-top:4px;font-variant-numeric:tabular-nums;opacity:0.85;">PM2.5: ${activeReport.currentAqi.pollutants.pm25} µg/m³ · Canopy: ${activeReport.treeIntelligence.canopyCoverPercent}%</div>
+              ${postHtml}
             </div>`
           )
           .addTo(map);
@@ -904,6 +960,8 @@ export function AirQualityMap() {
     showGroundSensors,
     showWindAndPlumes,
     showVulnerableSites,
+    previewAfterPlanting,
+    simulation,
     isDrawingPolygon,
     drawnVertices,
     treePlantings,
@@ -1156,6 +1214,19 @@ export function AirQualityMap() {
 
         <button
           type="button"
+          onClick={() => setPreviewAfterPlanting(!previewAfterPlanting)}
+          className={`pointer-events-auto flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-medium shadow-sm backdrop-blur-md transition ${
+            previewAfterPlanting
+              ? 'border-emerald-600/50 bg-emerald-600 text-white dark:border-emerald-400/50 dark:bg-emerald-500 dark:text-[#141311]'
+              : 'border-[#e3dfd4] bg-white/92 text-[#5f5a52] hover:border-emerald-600/40 dark:border-[#332f29] dark:bg-[#1d1b18]/92 dark:text-[#b9b2a6]'
+          }`}
+        >
+          <Sparkles className="h-3 w-3" />
+          <span>{previewAfterPlanting ? 'After Planting: ON' : 'After Planting'}</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setShowGroundSensors(!showGroundSensors)}
           className={`pointer-events-auto flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-medium shadow-sm backdrop-blur-md transition ${
             showGroundSensors
@@ -1202,6 +1273,9 @@ export function AirQualityMap() {
           </span>
           <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-sm border border-dashed border-[#b86b35] bg-[#b86b35]/40" /> Add Trees
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="h-2 w-2 rounded-sm border border-dashed border-[#2e8b57] bg-[#2e8b57]/40" /> Gardens
           </span>
           <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-gradient-to-br from-[#2b6a53] via-[#d99b26] to-[#b93848]" /> Sensors (AQI)
@@ -1278,6 +1352,33 @@ export function AirQualityMap() {
                     ? 'Upwind plume detected'
                     : `Inversion: ${report.otherDetails.inversionRisk}`}
                 </div>
+                {(() => {
+                  const proj = computePostPlantingMapProjection(report, simulation);
+                  return (
+                    <div className="mt-2 rounded-xl border border-[#2b6a53]/25 bg-[#eaf2ee]/75 px-2.5 py-1.5 text-[11px] dark:border-[#5ca98b]/30 dark:bg-[#20342c]/75">
+                      <div className="flex items-center justify-between gap-2 font-semibold text-[#225442] dark:text-[#9bd4bc]">
+                        <span>If {proj.treesPlanted.toLocaleString()} trees planted:</span>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[#1c1b18] tabular-nums dark:text-[#f2efe9]">
+                        <span>
+                          AQI: {proj.currentUsAqi} →{' '}
+                          <strong className="text-[#2b6a53] dark:text-[#7ec4a7]">
+                            {proj.projectedAqiTreesOnly}
+                          </strong>
+                          {proj.projectedAqiFullPlan < proj.projectedAqiTreesOnly && (
+                            <span className="text-[#8a8377]"> (Sim: {proj.projectedAqiFullPlan})</span>
+                          )}
+                        </span>
+                        <span>
+                          Cover: {proj.currentCanopyPercent}% →{' '}
+                          <strong className="text-[#2b6a53] dark:text-[#7ec4a7]">
+                            {proj.projectedCanopyPercent}%
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
               </>
             )}
           </div>

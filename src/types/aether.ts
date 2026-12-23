@@ -295,7 +295,13 @@ export interface CorporateOpportunity {
 export interface PlantingZoneFeature {
   id: string;
   label: string;
-  zoneType: 'roadside-buffer' | 'industrial-belt' | 'urban-heat-park' | 'school-hospital-shield' | 'peri-urban-greenbelt';
+  zoneType:
+    | 'roadside-buffer'
+    | 'industrial-belt'
+    | 'urban-heat-park'
+    | 'school-hospital-shield'
+    | 'community-garden'
+    | 'peri-urban-greenbelt';
   priorityScore: number;
   areaHectares: number;
   estimatedTrees: number;
