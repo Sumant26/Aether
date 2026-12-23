@@ -55,6 +55,20 @@ function computeSubIndex(concentration: number, breakpoints: Breakpoint[]): numb
   return 500;
 }
 
+/**
+ * Inverse US EPA breakpoint lookup estimating equivalent PM2.5 (µg/m³) for a given US AQI.
+ */
+export function estimatePm25FromUsAqi(usAqi: number): number {
+  const safeAqi = Math.max(0, Math.min(500, usAqi));
+  for (const bp of PM25_BREAKPOINTS) {
+    if (safeAqi <= bp.iHigh) {
+      const ratio = (bp.cHigh - bp.cLow) / Math.max(1, bp.iHigh - bp.iLow);
+      return Math.round((bp.cLow + ratio * (safeAqi - bp.iLow)) * 10) / 10;
+    }
+  }
+  return 500;
+}
+
 export function computeUsAqiFromPollutants(pollutants: PollutantSnapshot): {
   usAqi: number;
   dominantPollutant: keyof PollutantSnapshot;

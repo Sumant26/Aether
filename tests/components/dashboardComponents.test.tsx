@@ -11,6 +11,7 @@ import { Forecast48hAndHepaPanel } from '@/components/Forecast48hAndHepaPanel';
 import { TreeIntelligencePanel } from '@/components/TreeIntelligencePanel';
 import { ActionPlaybookPanel } from '@/components/ActionPlaybookPanel';
 import { PolicyAndCompaniesPanel } from '@/components/PolicyAndCompaniesPanel';
+import { TargetAqiPlanner } from '@/components/TargetAqiPlanner';
 import { WhatIfSimulator } from '@/components/WhatIfSimulator';
 import { buildMarkdownReport } from '@/components/ExportReportButton';
 import { useAetherStore } from '@/store/useAetherStore';
@@ -472,5 +473,20 @@ describe('Dashboard React Components', () => {
     };
     rerender(<CleanRoutePanel report={movedReport} />);
     expect((screen.getByLabelText('Origin Latitude') as HTMLInputElement).value).toBe('34.6937');
+  });
+
+  it('renders TargetAqiPlanner, solves custom AQI -> goal AQI, and applies plan to simulator & map', () => {
+    render(<TargetAqiPlanner report={MOCK_REPORT} />);
+    const startInput = screen.getByLabelText('Starting or custom AQI') as HTMLInputElement;
+    const goalInput = screen.getByLabelText('Target goal AQI') as HTMLInputElement;
+
+    fireEvent.change(startInput, { target: { value: '200' } });
+    fireEvent.change(goalInput, { target: { value: '50' } });
+    expect(screen.getByText(/Trees Needed/)).toBeInTheDocument();
+    expect(screen.getByText(/Electrify Buses, 2\/3-Wheelers & Freight/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Apply Plan to Simulator & Map/ }));
+    expect(useAetherStore.getState().previewAfterPlanting).toBe(true);
+    expect(useAetherStore.getState().simulation.treesToPlant).toBeGreaterThan(0);
   });
 });

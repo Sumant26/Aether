@@ -28,6 +28,7 @@ import { PeerCitiesTurnaroundPanel } from '@/components/PeerCitiesTurnaroundPane
 import { PolicyAndCompaniesPanel } from '@/components/PolicyAndCompaniesPanel';
 import { SearchLocationBar } from '@/components/SearchLocationBar';
 import { SourceAttributionPanel } from '@/components/SourceAttributionPanel';
+import { TargetAqiPlanner } from '@/components/TargetAqiPlanner';
 import { TreeIntelligencePanel } from '@/components/TreeIntelligencePanel';
 import { WhatIfSimulator } from '@/components/WhatIfSimulator';
 import { LANGUAGES, type LanguageCode } from '@/lib/i18n/translations';
@@ -202,6 +203,7 @@ export default function HomePage() {
                     <AqiTrendsChart report={report} />
                     {report.forecast48h && <Forecast48hAndHepaPanel report={report} />}
                     <LocalLocationsAqiPanel report={report} />
+                    <TargetAqiPlanner report={report} />
                     <div className="grid gap-6 xl:grid-cols-12">
                       <div className="xl:col-span-6">
                         <WhatIfSimulator report={report} />
