@@ -1,15 +1,114 @@
 'use client';
 
+import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import type { LocationAnalysisReport } from '@/types/aether';
+import type { GovernmentInitiative, LocationAnalysisReport } from '@/types/aether';
 
 interface Props {
   report: LocationAnalysisReport;
 }
 
 export function PolicyAndCompaniesPanel({ report }: Props) {
+  const [scopeFilter, setScopeFilter] = useState<'all' | GovernmentInitiative['scope']>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | GovernmentInitiative['status']>('all');
+  const [sectorFilter, setSectorFilter] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const sectors = Array.from(
+    new Set(report.privateInitiatives.map((p) => p.sector))
+  ).sort();
+
+  const q = searchTerm.trim().toLowerCase();
+
+  const filteredPolicies = report.governmentInitiatives.filter((pol) => {
+    if (scopeFilter !== 'all' && pol.scope !== scopeFilter) return false;
+    if (statusFilter !== 'all' && pol.status !== statusFilter) return false;
+    if (
+      q &&
+      !pol.title.toLowerCase().includes(q) &&
+      !pol.summary.toLowerCase().includes(q)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const filteredCompanies = report.privateInitiatives.filter((org) => {
+    if (sectorFilter !== 'all' && org.sector !== sectorFilter) return false;
+    if (
+      q &&
+      !org.organization.toLowerCase().includes(q) &&
+      !org.actionSummary.toLowerCase().includes(q) &&
+      !org.sector.toLowerCase().includes(q)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
   return (
     <div className="space-y-5">
+      {/* Shared Policy & Organization Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e3dfd4] bg-white px-4 py-3 shadow-[0_2px_10px_rgba(28,27,24,0.03)] dark:border-[#332f29] dark:bg-[#1d1b18]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: 'all', label: 'All Scopes' },
+              { id: 'city', label: 'City' },
+              { id: 'national', label: 'National' },
+              { id: 'global-framework', label: 'Global' },
+            ] as const
+          ).map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setScopeFilter(s.id)}
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                scopeFilter === s.id
+                  ? 'border-[#2b6a53] bg-[#eaf2ee] text-[#225442] dark:border-[#5ca98b] dark:bg-[#20342c] dark:text-[#9bd4bc]'
+                  : 'border-[#e3dfd4] bg-[#faf8f4] text-[#5f5a52] dark:border-[#332f29] dark:bg-[#27241f] dark:text-[#b9b2a6]'
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+          <select
+            aria-label="Filter policy status"
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as 'all' | GovernmentInitiative['status'])
+            }
+            className="rounded-lg border border-[#e3dfd4] bg-[#faf8f4] px-2 py-0.5 text-[11px] text-[#5f5a52] dark:border-[#332f29] dark:bg-[#27241f] dark:text-[#b9b2a6]"
+          >
+            <option value="all">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="enforced">Enforced</option>
+            <option value="planned">Planned</option>
+          </select>
+          <select
+            aria-label="Filter company sector"
+            value={sectorFilter}
+            onChange={(e) => setSectorFilter(e.target.value)}
+            className="rounded-lg border border-[#e3dfd4] bg-[#faf8f4] px-2 py-0.5 text-[11px] text-[#5f5a52] dark:border-[#332f29] dark:bg-[#27241f] dark:text-[#b9b2a6]"
+          >
+            <option value="all">All Sectors</option>
+            {sectors.map((sec) => (
+              <option key={sec} value={sec}>
+                {sec}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <input
+          type="text"
+          aria-label="Filter policies and companies"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          placeholder="Search policies or firms..."
+          className="w-full rounded-lg border border-[#e3dfd4] bg-[#faf8f4] px-2.5 py-1 text-xs text-[#1c1b18] placeholder-[#8a8377] focus:border-[#2b6a53] focus:outline-none dark:border-[#332f29] dark:bg-[#27241f] dark:text-[#f2efe9] sm:w-52"
+        />
+      </div>
       <div className="grid gap-5 xl:grid-cols-2">
         {/* Government Policies */}
         <section className="rounded-2xl border border-[#e3dfd4] bg-white p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)] dark:border-[#332f29] dark:bg-[#1d1b18] sm:p-6">
@@ -22,7 +121,12 @@ export function PolicyAndCompaniesPanel({ report }: Props) {
             </p>
           </div>
           <div className="divide-y divide-[#ece8de] dark:divide-[#2c2823]">
-            {report.governmentInitiatives.map((pol) => (
+            {filteredPolicies.length === 0 ? (
+              <p className="py-4 text-xs text-[#8a8377]">
+                No government policies match those filters.
+              </p>
+            ) : (
+            filteredPolicies.map((pol) => (
               <div key={pol.title} className="py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#1c1b18] dark:text-[#f2efe9] sm:text-sm">
@@ -47,7 +151,7 @@ export function PolicyAndCompaniesPanel({ report }: Props) {
                   </a>
                 </div>
               </div>
-            ))}
+            )))}
           </div>
         </section>
 
@@ -62,7 +166,12 @@ export function PolicyAndCompaniesPanel({ report }: Props) {
             </p>
           </div>
           <div className="divide-y divide-[#ece8de] dark:divide-[#2c2823]">
-            {report.privateInitiatives.map((org) => (
+            {filteredCompanies.length === 0 ? (
+              <p className="py-4 text-xs text-[#8a8377]">
+                No private initiatives match those filters.
+              </p>
+            ) : (
+            filteredCompanies.map((org) => (
               <div key={org.organization} className="py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#1c1b18] dark:text-[#f2efe9] sm:text-sm">
@@ -92,7 +201,7 @@ export function PolicyAndCompaniesPanel({ report }: Props) {
                   </a>
                 </div>
               </div>
-            ))}
+            )))}
           </div>
         </section>
       </div>

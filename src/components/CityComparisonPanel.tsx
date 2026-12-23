@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowLeftRight, Loader2 } from 'lucide-react';
+import { PeerCitiesTurnaroundPanel } from '@/components/PeerCitiesTurnaroundPanel';
 import { useAetherStore } from '@/store/useAetherStore';
 import type { GeoLocation, LocationAnalysisReport } from '@/types/aether';
 
@@ -117,6 +118,8 @@ export function CityComparisonPanel({ report }: Props) {
           </div>
         )}
       </section>
+
+      <PeerCitiesTurnaroundPanel report={report} switchToCompareOnCompareClick={false} />
     </div>
   );
 }

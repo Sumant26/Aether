@@ -14,13 +14,45 @@ export function AqiHeaderCard({ report }: Props) {
   const scalePercent = Math.min(98, Math.max(2, (currentAqi.usAqi / 350) * 100));
 
   const pollutants = [
-    { label: 'PM2.5', value: `${p.pm25} µg/m³`, ratio: p.pm25 / 15 },
-    { label: 'PM10', value: `${p.pm10} µg/m³`, ratio: p.pm10 / 45 },
-    { label: 'NO₂', value: `${p.no2} µg/m³`, ratio: p.no2 / 25 },
-    { label: 'O₃', value: `${p.o3} µg/m³`, ratio: p.o3 / 100 },
-    { label: 'SO₂', value: `${p.so2} µg/m³`, ratio: p.so2 / 40 },
-    { label: 'CO', value: `${p.co} µg/m³`, ratio: p.co / 4000 },
-  ];
+    {
+      label: 'PM2.5',
+      value: `${p.pm25} µg/m³`,
+      ratio: p.pm25 / 15,
+      whoNote: 'Fine combustion & smoke particles',
+    },
+    {
+      label: 'PM10',
+      value: `${p.pm10} µg/m³`,
+      ratio: p.pm10 / 45,
+      whoNote: 'Coarse road, soil & construction dust',
+    },
+    {
+      label: 'NO₂',
+      value: `${p.no2} µg/m³`,
+      ratio: p.no2 / 25,
+      whoNote: 'Tailpipe & diesel traffic exhaust',
+    },
+    {
+      label: 'O₃',
+      value: `${p.o3} µg/m³`,
+      ratio: p.o3 / 100,
+      whoNote: 'Sunlight-driven ground-level smog',
+    },
+    {
+      label: 'SO₂',
+      value: `${p.so2} µg/m³`,
+      ratio: p.so2 / 40,
+      whoNote: 'Industrial coal/oil stack plumes',
+    },
+    {
+      label: 'CO',
+      value: `${p.co} µg/m³`,
+      ratio: p.co / 4000,
+      whoNote: 'Incomplete fuel & biomass burning',
+    },
+  ].sort((a, b) => b.ratio - a.ratio);
+
+  const topPollutants = pollutants.slice(0, 3);
 
   return (
     <section className="rounded-2xl border border-[#e3dfd4] bg-white p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)] dark:border-[#332f29] dark:bg-[#1d1b18] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_8px_24px_rgba(0,0,0,0.28)] sm:p-6">
@@ -142,8 +174,35 @@ export function AqiHeaderCard({ report }: Props) {
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#e3dfd4] pt-4 dark:border-[#332f29] sm:grid-cols-6">
-        {pollutants.map((item) => {
+      {/* Most Elevated Pollutants Summary */}
+      <div className="mt-4 rounded-xl border border-[#e3dfd4] bg-[#faf8f4] p-3 text-xs dark:border-[#332f29] dark:bg-[#27241f]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-semibold text-[#1c1b18] dark:text-[#f2efe9]">
+            Most Elevated Pollutants in {location.name}
+          </span>
+          <span className="text-[11px] text-[#8a8377]">Ranked by WHO 24h guideline ratio</span>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {topPollutants.map((item, idx) => (
+            <div
+              key={item.label}
+              className="flex items-center gap-1.5 rounded-lg border border-[#e3dfd4] bg-white px-2.5 py-1 dark:border-[#332f29] dark:bg-[#1d1b18]"
+            >
+              <span className="font-mono text-[10px] font-bold text-[#b86b35] dark:text-[#e59d6c]">
+                #{idx + 1}
+              </span>
+              <span className="font-semibold text-[#1c1b18] dark:text-[#f2efe9]">{item.label}</span>
+              <span className="font-mono text-[11px] text-[#5f5a52] tabular-nums dark:text-[#b9b2a6]">
+                {item.ratio.toFixed(1)}× WHO
+              </span>
+              <span className="hidden text-[10px] text-[#8a8377] sm:inline">· {item.whoNote}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[#e3dfd4] pt-4 dark:border-[#332f29] sm:grid-cols-6">
+        {pollutants.map((item, idx) => {
           const fillPct = Math.min(100, Math.max(8, Math.round(item.ratio * 45)));
           const barColor =
             item.ratio > 2
@@ -157,7 +216,14 @@ export function AqiHeaderCard({ report }: Props) {
               className="rounded-xl border border-[#ece8de]/70 bg-[#faf8f4] px-3 py-2 dark:border-[#2c2823] dark:bg-[#27241f]"
             >
               <div className="flex items-center justify-between text-[11px] text-[#8a8377]">
-                <span>{item.label}</span>
+                <span className="flex items-center gap-1">
+                  <span>{item.label}</span>
+                  {idx < 3 && (
+                    <span className="font-mono text-[9px] font-bold text-[#b86b35] dark:text-[#e59d6c]">
+                      #{idx + 1}
+                    </span>
+                  )}
+                </span>
                 <span className={`h-1.5 w-1.5 rounded-full ${barColor}`} />
               </div>
               <div className="mt-0.5 font-mono text-xs font-semibold text-[#1c1b18] tabular-nums dark:text-[#f2efe9] sm:text-sm">

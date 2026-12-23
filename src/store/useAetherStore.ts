@@ -196,7 +196,7 @@ export const useAetherStore = create<AetherState>((set, get) => ({
       },
       simulation: {
         ...state.simulation,
-        treesToPlant: Math.min(cap * 2, Math.max(5_000, state.simulation.treesToPlant)),
+        treesToPlant: Math.max(cap > 0 ? Math.min(cap, state.simulation.treesToPlant) : 0, state.simulation.treesToPlant),
       },
     }));
   },

@@ -66,7 +66,7 @@ export const watchlistCreateSchema = z.object({
 export const treePlantingCreateSchema = z.object({
   locationName: z.string().trim().min(1).max(120),
   speciesName: z.string().trim().min(2).max(120),
-  treeCount: z.number().int().min(1).max(5_000_000),
+  treeCount: z.number().int().min(1).max(1_000_000_000),
   survivalPercent: z.number().int().min(0).max(100).default(100),
   plantedBy: z.string().trim().min(1).max(80).default('Community'),
   notes: z.string().trim().max(240).optional(),

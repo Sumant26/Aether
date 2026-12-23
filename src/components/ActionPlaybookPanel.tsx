@@ -1,7 +1,9 @@
 'use client';
 
+import { useState } from 'react';
+import { getZonePlantingPrescription } from '@/lib/geo/plantingGuide';
 import { useAetherStore } from '@/store/useAetherStore';
-import type { LocationAnalysisReport } from '@/types/aether';
+import type { ActionStep, LocationAnalysisReport } from '@/types/aether';
 
 interface Props {
   report: LocationAnalysisReport;
@@ -9,7 +11,17 @@ interface Props {
 
 export function ActionPlaybookPanel({ report }: Props) {
   const { selectedZoneId, setSelectedZoneId } = useAetherStore();
+  const [timeframeFilter, setTimeframeFilter] = useState<'all' | ActionStep['timeframe']>('all');
+  const [costFilter, setCostFilter] = useState<'all' | ActionStep['costTier']>('all');
+  const [ownerFilter, setOwnerFilter] = useState<'all' | ActionStep['owner']>('all');
   const { actionPlaybook } = report;
+
+  const filteredActions = actionPlaybook.whatToDo.filter((step) => {
+    if (timeframeFilter !== 'all' && step.timeframe !== timeframeFilter) return false;
+    if (costFilter !== 'all' && step.costTier !== costFilter) return false;
+    if (ownerFilter !== 'all' && step.owner !== ownerFilter) return false;
+    return true;
+  });
 
   return (
     <div className="space-y-5">
@@ -115,8 +127,75 @@ export function ActionPlaybookPanel({ report }: Props) {
       <div className="grid gap-5 xl:grid-cols-2">
         <section className="rounded-2xl border border-[#e3dfd4] bg-white p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)] dark:border-[#332f29] dark:bg-[#1d1b18] sm:p-6">
           <h3 className="font-editorial text-lg text-[#1c1b18] dark:text-[#f2efe9]">What To Do</h3>
+
+          <div className="mt-3 space-y-2">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'All Timeframes' },
+                  { id: 'immediate-0-6m', label: '0–6 Months' },
+                  { id: 'medium-1-3y', label: '1–3 Years' },
+                  { id: 'long-3-10y', label: '3–10 Years' },
+                ] as const
+              ).map((tf) => (
+                <button
+                  key={tf.id}
+                  type="button"
+                  onClick={() => setTimeframeFilter(tf.id)}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                    timeframeFilter === tf.id
+                      ? 'border-[#2b6a53] bg-[#eaf2ee] text-[#225442] dark:border-[#5ca98b] dark:bg-[#20342c] dark:text-[#9bd4bc]'
+                      : 'border-[#e3dfd4] bg-[#faf8f4] text-[#5f5a52] dark:border-[#332f29] dark:bg-[#27241f] dark:text-[#b9b2a6]'
+                  }`}
+                >
+                  {tf.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'Any Cost' },
+                  { id: 'low', label: 'Low Cost' },
+                  { id: 'moderate', label: 'Moderate' },
+                  { id: 'high', label: 'High' },
+                ] as const
+              ).map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setCostFilter(c.id)}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                    costFilter === c.id
+                      ? 'border-[#b86b35] bg-[#fdf5ee] text-[#9a5223] dark:border-[#d98752] dark:bg-[#332319] dark:text-[#f0b48a]'
+                      : 'border-[#e3dfd4] bg-[#faf8f4] text-[#5f5a52] dark:border-[#332f29] dark:bg-[#27241f] dark:text-[#b9b2a6]'
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+              <select
+                aria-label="Filter actions by owner"
+                value={ownerFilter}
+                onChange={(e) => setOwnerFilter(e.target.value as 'all' | ActionStep['owner'])}
+                className="ml-auto rounded-lg border border-[#e3dfd4] bg-[#faf8f4] px-2 py-0.5 text-[11px] text-[#5f5a52] dark:border-[#332f29] dark:bg-[#27241f] dark:text-[#b9b2a6]"
+              >
+                <option value="all">All Owners</option>
+                <option value="municipality">Municipality</option>
+                <option value="national-gov">National Gov</option>
+                <option value="industry">Industry</option>
+                <option value="citizens">Citizens</option>
+              </select>
+            </div>
+          </div>
+
           <div className="mt-3 divide-y divide-[#ece8de] dark:divide-[#2c2823]">
-            {actionPlaybook.whatToDo.map((step) => (
+            {filteredActions.length === 0 ? (
+              <p className="py-4 text-xs text-[#8a8377]">
+                No actions match these filters. Try resetting timeframe, cost, or owner.
+              </p>
+            ) : (
+            filteredActions.map((step) => (
               <div key={step.title} className="py-3.5 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#1c1b18] dark:text-[#f2efe9] sm:text-sm">
@@ -137,7 +216,7 @@ export function ActionPlaybookPanel({ report }: Props) {
                   <span>{step.owner}</span>
                 </div>
               </div>
-            ))}
+            )))}
           </div>
         </section>
 
@@ -151,6 +230,11 @@ export function ActionPlaybookPanel({ report }: Props) {
           <div className="mt-4 space-y-2.5">
             {actionPlaybook.whereToDoIt.zones.map((zone) => {
               const active = selectedZoneId === zone.id;
+              const rx = getZonePlantingPrescription(
+                zone,
+                report.otherDetails.climateZone,
+                report.otherDetails.weather.windCardinal
+              );
               return (
                 <button
                   key={zone.id}
@@ -189,6 +273,14 @@ export function ActionPlaybookPanel({ report }: Props) {
                           Plant: {(zone.recommendedTrees ?? []).join(', ')}
                         </div>
                       )}
+                      <div className="mt-1 text-[11px] text-[#5f5a52] dark:text-[#b9b2a6]">
+                        <strong>How:</strong> {rx.methodTitle} ({rx.spacing})
+                        {rx.centerLat != null && rx.centerLon != null && (
+                          <span className="ml-1.5 font-mono text-[10px] text-[#8a8377] tabular-nums">
+                            · {rx.centerLat.toFixed(3)}°, {rx.centerLon.toFixed(3)}°
+                          </span>
+                        )}
+                      </div>
                       <p className="mt-1 text-[11px] leading-relaxed text-[#666158] dark:text-[#b9b2a6]">
                         {zone.rationale}
                       </p>

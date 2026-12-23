@@ -316,6 +316,7 @@ describe('Dashboard React Components', () => {
   it('renders AqiHeaderCard with current AQI, local scale, and pollutants', () => {
     render(<AqiHeaderCard report={MOCK_REPORT} />);
     expect(screen.getByText('Tokyo, Japan')).toBeInTheDocument();
+    expect(screen.getByText('Most Elevated Pollutants in Tokyo')).toBeInTheDocument();
     expect(screen.getAllByText(/42/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Good')).toBeInTheDocument();
     expect(screen.getByText('7.5 µg/m³')).toBeInTheDocument();
@@ -336,6 +337,8 @@ describe('Dashboard React Components', () => {
     expect(screen.getByText('Photographed near Tokyo')).toBeInTheDocument();
     expect(screen.getByAltText('Aerial view of Yoyogi Park (park)', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('Yoyogi Park (park)')).toBeInTheDocument();
+    expect(screen.getByText('How Trees Should Be Planted in Tokyo')).toBeInTheDocument();
+    expect(screen.getByText(/2-Tier Curb Hedge \+ Staggered Canopy/)).toBeInTheDocument();
     expect(screen.getAllByText('Japanese Zelkova').length).toBeGreaterThanOrEqual(1);
   });
 
@@ -361,11 +364,15 @@ describe('Dashboard React Components', () => {
     expect(screen.getByText('Citizen Tree-Survival Tracker')).toBeInTheDocument();
   });
 
-  it('renders WhatIfSimulator and updates slider values', () => {
+  it('renders WhatIfSimulator and updates slider and arbitrary custom tree count values', () => {
     render(<WhatIfSimulator report={MOCK_REPORT} />);
     const slider = screen.getByLabelText('EV & Clean Transit Shift') as HTMLInputElement;
     fireEvent.change(slider, { target: { value: '85' } });
     expect(screen.getByText('85%')).toBeInTheDocument();
+
+    const customTrees = screen.getByLabelText('Custom trees planted count') as HTMLInputElement;
+    fireEvent.change(customTrees, { target: { value: '2500000' } });
+    expect(useAetherStore.getState().simulation.treesToPlant).toBe(2_500_000);
   });
 
   it('builds a clean Markdown export report including safeguards', () => {
@@ -406,15 +413,29 @@ describe('Dashboard React Components', () => {
     expect(screen.getAllByText('Tokyo, Japan').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('What Affected AQI Over the Years in Tokyo')).toBeInTheDocument();
     expect(screen.getByText('What We Can Do About It')).toBeInTheDocument();
+    expect(screen.getByText('Complete Year-by-Year AQI Record (2024–2030)')).toBeInTheDocument();
+    expect(screen.getByText('AQI Across All Locations in Tokyo')).toBeInTheDocument();
+    expect(screen.getByText('Shinjuku Monitor')).toBeInTheDocument();
+    expect(screen.getByText('What Cities With Similar AQI Did to Clean Their Air')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Trees & Species'));
     expect(screen.getByText('Yoyogi Park (park)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Industrial' }));
+    expect(screen.queryByText('Shinjuku Arterial Buffer')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'All Zones' }));
+    expect(screen.getByText('Shinjuku Arterial Buffer')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Actions & Keep AQI Good'));
     expect(screen.getByText('Protect Mature Canopy')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'High' }));
+    expect(screen.getByText('No actions match these filters. Try resetting timeframe, cost, or owner.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Gov & Private Companies'));
     expect(screen.getByText('Electrify Delivery Fleets')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Filter policies and companies'), {
+      target: { value: 'Zero' },
+    });
+    expect(screen.getByText('No private initiatives match those filters.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Clean Route'));
     expect(screen.getByText('Find Cleanest Route')).toBeInTheDocument();

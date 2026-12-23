@@ -23,6 +23,8 @@ import { CleanRoutePanel } from '@/components/CleanRoutePanel';
 import { CommunityAndWatchlistPanel } from '@/components/CommunityAndWatchlistPanel';
 import { ExportReportButton } from '@/components/ExportReportButton';
 import { Forecast48hAndHepaPanel } from '@/components/Forecast48hAndHepaPanel';
+import { LocalLocationsAqiPanel } from '@/components/LocalLocationsAqiPanel';
+import { PeerCitiesTurnaroundPanel } from '@/components/PeerCitiesTurnaroundPanel';
 import { PolicyAndCompaniesPanel } from '@/components/PolicyAndCompaniesPanel';
 import { SearchLocationBar } from '@/components/SearchLocationBar';
 import { SourceAttributionPanel } from '@/components/SourceAttributionPanel';
@@ -199,6 +201,7 @@ export default function HomePage() {
                   <div className="space-y-6">
                     <AqiTrendsChart report={report} />
                     {report.forecast48h && <Forecast48hAndHepaPanel report={report} />}
+                    <LocalLocationsAqiPanel report={report} />
                     <div className="grid gap-6 xl:grid-cols-12">
                       <div className="xl:col-span-6">
                         <WhatIfSimulator report={report} />
@@ -207,6 +210,7 @@ export default function HomePage() {
                         <SourceAttributionPanel report={report} />
                       </div>
                     </div>
+                    <PeerCitiesTurnaroundPanel report={report} />
                   </div>
                 )}
 

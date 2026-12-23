@@ -1,6 +1,7 @@
 'use client';
 
-import { ArrowRight, History, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, ChevronDown, ChevronUp, History, ShieldCheck, Table2 } from 'lucide-react';
 import {
   Area,
   CartesianGrid,
@@ -13,6 +14,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { classifyUsAqi } from '@/lib/science/aqi';
 import {
   buildHistoricalDriversAndActions,
   simulateInterventionSeries,
@@ -78,6 +80,8 @@ function TrendsCustomTooltip({
 
 export function AqiTrendsChart({ report }: Props) {
   const { simulation, theme, setActiveTab } = useAetherStore();
+  const [showFullYearTable, setShowFullYearTable] = useState(true);
+  const [yearScope, setYearScope] = useState<'all' | 'historical' | 'projected'>('all');
   const { historicalTrends, futureProjection, treeIntelligence } = report;
   const isDark = theme === 'dark';
 
@@ -280,6 +284,154 @@ export function AqiTrendsChart({ report }: Props) {
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Complete Year-by-Year Historical & Projected Data Table */}
+      <div className="mt-5 border-t border-[#e3dfd4] pt-4 dark:border-[#332f29]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#1c1b18] dark:text-[#f2efe9]">
+            <Table2 className="h-3.5 w-3.5 text-[#2b6a53] dark:text-[#5ca98b]" />
+            <span>
+              Complete Year-by-Year AQI Record ({historicalTrends.annualSeries[0]?.year}–
+              {futureProjection.bauSeries[futureProjection.bauSeries.length - 1]?.year ?? baseYear})
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {showFullYearTable &&
+              (
+                [
+                  { id: 'all', label: 'All Years' },
+                  { id: 'historical', label: 'Past Only' },
+                  { id: 'projected', label: 'Future Only' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setYearScope(tab.id)}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                    yearScope === tab.id
+                      ? 'border-[#2b6a53] bg-[#eaf2ee] text-[#225442] dark:border-[#5ca98b] dark:bg-[#20342c] dark:text-[#9bd4bc]'
+                      : 'border-[#e3dfd4] bg-[#faf8f4] text-[#5f5a52] dark:border-[#332f29] dark:bg-[#27241f] dark:text-[#b9b2a6]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            <button
+              type="button"
+              onClick={() => setShowFullYearTable((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-full border border-[#e3dfd4] bg-[#faf8f4] px-2.5 py-1 text-[11px] font-medium text-[#5f5a52] transition hover:border-[#2b6a53]/40 dark:border-[#332f29] dark:bg-[#27241f] dark:text-[#b9b2a6]"
+            >
+              <span>{showFullYearTable ? 'Hide Table' : 'Show Table'}</span>
+              {showFullYearTable ? (
+                <ChevronUp className="h-3 w-3" />
+              ) : (
+                <ChevronDown className="h-3 w-3" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {showFullYearTable && (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[600px] text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#e3dfd4] text-[11px] text-[#8a8377] dark:border-[#332f29]">
+                  <th className="py-2 pr-3 font-medium">Year</th>
+                  <th className="py-2 pr-3 font-medium">Dataset</th>
+                  <th className="py-2 pr-3 font-medium">Avg AQI (Obs / BAU)</th>
+                  <th className="py-2 pr-3 font-medium">With Actions</th>
+                  <th className="py-2 pr-3 font-medium">Avg PM2.5</th>
+                  <th className="py-2 font-medium">Min – Peak / Bounds</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#ece8de] font-mono tabular-nums dark:divide-[#2c2823]">
+                {yearScope !== 'projected' &&
+                  historicalTrends.annualSeries.map((pt) => {
+                  const badge = classifyUsAqi(pt.avgAqi);
+                  return (
+                    <tr key={`hist-${pt.year}`}>
+                      <td className="py-2 pr-3 font-semibold text-[#1c1b18] dark:text-[#f2efe9]">
+                        {pt.year}
+                      </td>
+                      <td className="py-2 pr-3 font-sans text-[11px] text-[#5f5a52] dark:text-[#b9b2a6]">
+                        {pt.dataType === 'historical-observed'
+                          ? 'Observed (CAMS)'
+                          : 'Reanalysis'}
+                      </td>
+                      <td className="py-2 pr-3">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#1c1b18] dark:text-[#f2efe9]">
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: badge.colorHex }}
+                          />
+                          {pt.avgAqi}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-3 text-[#8a8377]">—</td>
+                      <td className="py-2 pr-3 text-[#5f5a52] dark:text-[#b9b2a6]">
+                        {pt.avgPm25} µg/m³
+                      </td>
+                      <td className="py-2 text-[11px] text-[#8a8377]">
+                        {pt.minAqi} – {pt.peakAqi} AQI
+                      </td>
+                    </tr>
+                  );
+                })}
+                {yearScope !== 'historical' &&
+                  futureProjection.bauSeries.map((pt, idx) => {
+                  const simPt = liveSimSeries[idx];
+                  const bauBadge = classifyUsAqi(pt.avgAqi);
+                  const simBadge = simPt ? classifyUsAqi(simPt.avgAqi) : null;
+                  return (
+                    <tr
+                      key={`fut-${pt.year}`}
+                      className="bg-[#faf8f4]/60 dark:bg-[#27241f]/40"
+                    >
+                      <td className="py-2 pr-3 font-semibold text-[#1c1b18] dark:text-[#f2efe9]">
+                        {pt.year}
+                      </td>
+                      <td className="py-2 pr-3 font-sans text-[11px] font-medium text-[#b86b35] dark:text-[#e59d6c]">
+                        Projected
+                      </td>
+                      <td className="py-2 pr-3">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#b86b35] dark:text-[#e59d6c]">
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: bauBadge.colorHex }}
+                          />
+                          {pt.avgAqi}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-3">
+                        {simPt && simBadge ? (
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#2b6a53] dark:text-[#7ec4a7]">
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: simBadge.colorHex }}
+                            />
+                            {simPt.avgAqi} ({simPt.avgPm25} µg/m³)
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="py-2 pr-3 text-[#5f5a52] dark:text-[#b9b2a6]">
+                        {pt.avgPm25} µg/m³
+                      </td>
+                      <td className="py-2 text-[11px] text-[#8a8377]">
+                        {pt.confidenceInterval
+                          ? `${pt.confidenceInterval[0]} – ${pt.confidenceInterval[1]} CI`
+                          : `${pt.minAqi} – ${pt.peakAqi} AQI`}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </section>
   );

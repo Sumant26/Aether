@@ -109,6 +109,22 @@ export async function fetchGroundSensorStations(params: {
       sensorType: 'grid-sample',
     },
     {
+      id: 'sample-industrial',
+      label: `${locationName} Industrial & Freight Belt`,
+      bearing: 35,
+      distFrac: 0.65,
+      pmFactor: 1.14,
+      sensorType: 'grid-sample',
+    },
+    {
+      id: 'sample-civic',
+      label: `${locationName} Civic & School District`,
+      bearing: 155,
+      distFrac: 0.3,
+      pmFactor: 0.96,
+      sensorType: 'grid-sample',
+    },
+    {
       id: 'sample-park',
       label: `${locationName} Green Park Micro-Grid`,
       bearing: 215,
