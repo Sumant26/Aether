@@ -65,11 +65,12 @@ describe('Target AQI Solver', () => {
 
     const extremePlan = solveTargetAqiPlan({
       report: SAMPLE_REPORT,
-      startingAqi: 220,
-      targetAqi: 50,
+      startingAqi: 146,
+      targetAqi: 5,
     });
     expect(extremePlan.achievedAqiWithFullPlan).toBeLessThan(100);
     expect(extremePlan.canReachTarget).toBe(false);
+    expect(extremePlan.extraActionsForRemainingGap.length).toBeGreaterThanOrEqual(2);
   });
 
   it('handles small reductions and already-clean targets gracefully', () => {

@@ -256,7 +256,7 @@ export function TargetAqiPlanner({ report }: Props) {
 
         <div className="rounded-xl border border-[#2b6a53]/25 bg-[#eaf2ee]/70 p-3.5 dark:border-[#5ca98b]/30 dark:bg-[#20342c]/70">
           <div className="text-[11px] uppercase tracking-wider text-[#225442] dark:text-[#9bd4bc]">
-            Achievable AQI (Full Plan)
+            Local Plan Outcome (Trees + City Cuts)
           </div>
           <div className="mt-1 flex items-center gap-2">
             <span className="font-mono text-xl font-bold text-[#1c1b18] tabular-nums dark:text-[#f2efe9]">
@@ -270,7 +270,8 @@ export function TargetAqiPlanner({ report }: Props) {
             </span>
           </div>
           <div className="mt-0.5 text-[11px] text-[#225442] tabular-nums dark:text-[#c7e9d8]">
-            Trees alone: {plan.achievedAqiTreesOnly} AQI · Goal: {plan.targetAqi} AQI
+            Trees alone: {plan.achievedAqiTreesOnly} AQI · Your goal: {plan.targetAqi} AQI
+            {!plan.canReachTarget && ' (needs regional action below)'}
           </div>
         </div>
       </div>
@@ -278,6 +279,19 @@ export function TargetAqiPlanner({ report }: Props) {
       <p className="mt-3 text-xs leading-relaxed text-[#5f5a52] dark:text-[#b9b2a6]">
         {plan.summaryText}
       </p>
+
+      {plan.extraActionsForRemainingGap.length > 0 && (
+        <div className="mt-3 rounded-xl border border-[#b86b35]/30 bg-[#fdf5ee]/80 p-3.5 text-xs dark:border-[#d98752]/30 dark:bg-[#332319]/75">
+          <div className="font-semibold text-[#9a5223] dark:text-[#f0b48a]">
+            How to Bridge the Remaining Gap ({plan.achievedAqiWithFullPlan} → {plan.targetAqi} AQI)
+          </div>
+          <ul className="mt-1.5 space-y-1 text-[11px] leading-relaxed text-[#5f5a52] dark:text-[#e6cfc0]">
+            {plan.extraActionsForRemainingGap.map((step, idx) => (
+              <li key={idx}>• {step}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Emission & Tree Actions */}
       <div className="mt-4 grid gap-2.5 sm:grid-cols-2">

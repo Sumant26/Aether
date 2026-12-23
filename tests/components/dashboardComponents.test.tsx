@@ -480,6 +480,10 @@ describe('Dashboard React Components', () => {
     const startInput = screen.getByLabelText('Starting or custom AQI') as HTMLInputElement;
     const goalInput = screen.getByLabelText('Target goal AQI') as HTMLInputElement;
 
+    fireEvent.change(startInput, { target: { value: '146' } });
+    fireEvent.change(goalInput, { target: { value: '5' } });
+    expect(screen.getByText(/How to Bridge the Remaining Gap/)).toBeInTheDocument();
+
     fireEvent.change(startInput, { target: { value: '200' } });
     fireEvent.change(goalInput, { target: { value: '50' } });
     expect(screen.getByText(/Trees & Land Required/)).toBeInTheDocument();

@@ -40,6 +40,7 @@ export interface TargetAqiPlan {
   canReachTarget: boolean;
   recommendedSimulation: SimulationParams;
   actions: TargetAqiActionItem[];
+  extraActionsForRemainingGap: string[];
   requirements: TargetAqiRequirementsManifest;
   summaryText: string;
 }
@@ -178,6 +179,7 @@ export function solveTargetAqiPlan(params: {
             'Keep EV bus lanes, continuous boiler telemetry, and zero open waste burning enforced so growth never pushes AQI above target.',
         },
       ],
+      extraActionsForRemainingGap: [],
       requirements: buildRequirementsManifest({
         report,
         treesNeeded: maintenanceTrees,
@@ -345,10 +347,23 @@ export function solveTargetAqiPlan(params: {
   }
 
   const canReachTarget = finalProj.projectedAqiFullPlan <= targetAqi + 3;
+  const remainingGapPts = Math.max(0, finalProj.projectedAqiFullPlan - targetAqi);
+
+  const extraActionsForRemainingGap: string[] = !canReachTarget
+    ? [
+        `Regional & Transboundary Airshed Cuts (${finalProj.projectedAqiFullPlan} → ${targetAqi} AQI): City-level measures cap at ~82% local PM2.5 reduction because ~18% of pollution blows in from regional power plants, highways, brick kilns, and crop burning 30–300 km upwind—cutting those requires state/national airshed enforcement.`,
+        `100% Zero-Emission Grid & Freight Transition: Phase out remaining coal/diesel power generation, heavy diesel freight, and backup generators across the wider metro basin.`,
+        targetAqi < 20
+          ? `Realistic Ambient Floor (~15–30 AQI) + Indoor Protection: Natural mineral dust, sea salt, and biogenic aerosols keep most inhabited cities above ~15–25 AQI outdoors. To achieve ≤${targetAqi} AQI indoors right now, run H13 HEPA filtration at 5 ACH.`
+          : `Multi-Decade Ecological Buffer Ring: Restore surrounding watershed forests and dryland cover outside the ${safeAreaKm2.toFixed(0)} km² city boundary to suppress regional windblown dust.`,
+      ]
+    : [];
 
   const summaryText = treesAloneSufficient
     ? `Target ${targetAqi} AQI is close enough that planting ${treesNeeded.toLocaleString()} native trees (+${finalProj.addedCanopyPercent}% canopy) can achieve ~${finalProj.projectedAqiTreesOnly} AQI.`
-    : `Planting ${treesNeeded.toLocaleString()} native trees (+${finalProj.addedCanopyPercent}% canopy) trims AQI from ${startingAqi} to ~${finalProj.projectedAqiTreesOnly} (trees alone would theoretically need ~${theoreticalTreesAlone.toLocaleString()} trees). Combining trees with the emission cuts below brings AQI to ~${finalProj.projectedAqiFullPlan}.`;
+    : canReachTarget
+      ? `Planting ${treesNeeded.toLocaleString()} native trees (+${finalProj.addedCanopyPercent}% canopy) lowers AQI from ${startingAqi} to ~${finalProj.projectedAqiTreesOnly} (trees alone would theoretically need ~${theoreticalTreesAlone.toLocaleString()} trees). Combining trees with the emission cuts below brings AQI to ~${finalProj.projectedAqiFullPlan}.`
+      : `Maxed-out local trees (${treesNeeded.toLocaleString()}) + local emission cuts lower AQI from ${startingAqi} down to ~${finalProj.projectedAqiFullPlan} (cutting ~82% of local PM2.5). Closing the remaining ${remainingGapPts} AQI points to reach ${targetAqi} AQI requires regional upwind controls beyond the city boundary.`;
 
   return {
     startingAqi,
@@ -366,6 +381,7 @@ export function solveTargetAqiPlan(params: {
     canReachTarget,
     recommendedSimulation,
     actions,
+    extraActionsForRemainingGap,
     requirements: buildRequirementsManifest({
       report,
       treesNeeded,
